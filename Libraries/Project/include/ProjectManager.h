@@ -5,20 +5,28 @@
 #include <unordered_map>
 #include <vector>
 #include <mutex>
-#include "Project.h"
+#include <memory>
+#include "project.h"
+#include "Projectrepository.h"
 
 class ProjectManager {
 
 public:
-    int create(const std::string& name, const std::string& key, int ownerId);
-    bool remove(int projectId, int requesterId);          // owner only
-    bool addMember(int projectId, int userId, int requesterId);
-    bool removeMember(int projectId, int userId, int requesterId);
-    std::vector<const Project*> listForUser(int userId) const;
-    const Project* get(int projectId) const;
+    explicit ProjectManager(ProjectRepository& repo);
+
+    // Throws DatabaseError if the name is already taken.
+    std::shared_ptr<Project> CreateProject(const std::string& name, const std::string& description, int ownerId);
+    bool RemoveProject(int projectId, int requesterId);          // owner only
+    bool AddMember(int projectId, int userId, int requesterId);  // any member can add
+    bool RemoveMember(int projectId, int userId, int requesterId);
+    std::vector<std::shared_ptr<Project>> ListForUser(int userId);
+    std::shared_ptr<Project> GetProject(int projectId);
 
 private:
-    std::unordered_map<int, Project> projects;
-    int nextId = 1;
-    mutable std::mutex mtx;
+    // Returns the cached project, loading it from the repository on a miss. Caller must hold mtx.
+    std::shared_ptr<Project> Find(int projectId);
+
+    std::unordered_map<int, std::shared_ptr<Project>> projects;
+    std::mutex mtx;
+	ProjectRepository& m_Repo;
 };

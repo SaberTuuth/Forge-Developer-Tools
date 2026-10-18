@@ -49,6 +49,7 @@ std::shared_ptr<User> UserManager::FindByUsername(const std::string& username)
 void UserManager::UpdateUser(const User& user)
 {
 	m_Repo.Update(user);
+	m_Users[user.GetId()] = std::make_shared<User>(user);
 }
 
 void UserManager::RemoveUser(int id)

@@ -119,7 +119,7 @@ void TcpServer::AcceptClient() {
 }
 
 void TcpServer::ReceiveClient(SOCKET clientSocket) {
-	char buffer[256];
+	char buffer[65536];
 	uint8_t messageLength = 0;
 
 	NetworkResult result = MessageHandler::ReadMessage(clientSocket, buffer, sizeof(buffer) - 1, messageLength);

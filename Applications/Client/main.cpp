@@ -27,7 +27,7 @@ int main()
 
 		MessageHandler::SendMessage(client.GetSocket(), message.c_str(), static_cast<uint8_t>(message.size()));
 
-		char buffer[256];
+		char buffer[65536];
 		uint8_t length = 0;
 
 		NetworkResult result = MessageHandler::ReadMessage(client.GetSocket(), buffer, sizeof(buffer), length);

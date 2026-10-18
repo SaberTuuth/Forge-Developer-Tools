@@ -1,60 +1,79 @@
 
 #include "ProjectManager.h"
 
-int ProjectManager::create(const std::string& name, const std::string& key, int ownerId) {
-	std::lock_guard<std::mutex> lock(mtx);
-	int projectId = nextId++;
-	Project newProject(projectId, name, key, ownerId);
-	projects.emplace(projectId, std::move(newProject));
-	return projectId;
+ProjectManager::ProjectManager(ProjectRepository& repo)
+	: m_Repo(repo)
+{
 }
 
-bool ProjectManager::remove(int projectId, int requesterId) {
-	std::lock_guard<std::mutex> lock(mtx);
+std::shared_ptr<Project> ProjectManager::Find(int projectId) {
 	auto it = projects.find(projectId);
-	if (it != projects.end() && it->second.hasMember(requesterId)) {
-		projects.erase(it);
-		return true;
+	if (it != projects.end()) {
+		return it->second;
 	}
-	return false;
+
+	auto project = m_Repo.Load(projectId);
+	if (project) {
+		projects[projectId] = project;
+	}
+	return project;
 }
 
-bool ProjectManager::addMember(int projectId, int userId, int requesterId) {
+std::shared_ptr<Project> ProjectManager::CreateProject(const std::string& name, const std::string& description, int ownerId) {
 	std::lock_guard<std::mutex> lock(mtx);
-	auto it = projects.find(projectId);
-	if (it != projects.end() && it->second.hasMember(requesterId)) {
-		it->second.getMemberIds().insert(userId);
-		return true;
-	}
-	return false;
+	auto project = m_Repo.Create(name, description, ownerId);
+	projects[project->GetId()] = project;
+	return project;
 }
 
-bool ProjectManager::removeMember(int projectId, int userId, int requesterId) {
+bool ProjectManager::RemoveProject(int projectId, int requesterId) {
 	std::lock_guard<std::mutex> lock(mtx);
-	auto it = projects.find(projectId);
-	if (it != projects.end() && it->second.hasMember(requesterId)) {
-		it->second.getMemberIds().erase(userId);
-		return true;
+	auto project = Find(projectId);
+	if (!project || project->GetOwnerId() != requesterId) {
+		return false;
 	}
-	return false;
+	m_Repo.Remove(projectId);
+	projects.erase(projectId);
+	return true;
 }
 
-std::vector<const Project*> ProjectManager::listForUser(int userId) const {
+bool ProjectManager::AddMember(int projectId, int userId, int requesterId) {
 	std::lock_guard<std::mutex> lock(mtx);
-	std::vector<const Project*> userProjects;
-	for (const auto& [id, project] : projects) {
-		if (project.hasMember(userId)) {
-			userProjects.push_back(&project);
-		}
+	auto project = Find(projectId);
+	if (!project || !project->hasMember(requesterId)) {
+		return false;
+	}
+	m_Repo.AddMember(projectId, userId);
+	project->AddMember(userId);
+	return true;
+}
+
+bool ProjectManager::RemoveMember(int projectId, int userId, int requesterId) {
+	std::lock_guard<std::mutex> lock(mtx);
+	auto project = Find(projectId);
+	if (!project || !project->hasMember(requesterId) || userId == project->GetOwnerId()) {
+		return false;
+	}
+	m_Repo.RemoveMember(projectId, userId);
+	project->RemoveMember(userId);
+	return true;
+}
+
+std::vector<std::shared_ptr<Project>> ProjectManager::ListForUser(int userId) {
+	std::lock_guard<std::mutex> lock(mtx);
+	auto userProjects = m_Repo.LoadForUser(userId);
+	for (auto& project : userProjects) {
+		// reuse the cached object so everyone shares one instance per project
+		auto it = projects.find(project->GetId());
+		if (it != projects.end())
+			project = it->second;
+		else
+			projects[project->GetId()] = project;
 	}
 	return userProjects;
 }
 
-const Project* ProjectManager::get(int projectId) const {
+std::shared_ptr<Project> ProjectManager::GetProject(int projectId) {
 	std::lock_guard<std::mutex> lock(mtx);
-	auto it = projects.find(projectId);
-	if (it != projects.end()) {
-		return &it->second;
-	}
-	return nullptr;
+	return Find(projectId);
 }

@@ -14,7 +14,7 @@ enable_testing()
 
 include(cmake/sqlite.cmake)
 
-add_subdirectory(libraries/Core)
+add_subdirectory(Libraries/Core)
 add_subdirectory(Libraries/Networking)
 add_subdirectory(Libraries/JobSystem)
 add_subdirectory(Libraries/Project)
