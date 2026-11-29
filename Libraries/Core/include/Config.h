@@ -11,7 +11,9 @@ public:
 
     std::string ServerIP = "127.0.0.1";
 
-    uint16_t Port = 8080;
+    uint16_t Port = 8080;         // TCP protocol (console Client)
+
+    uint16_t HttpPort = 8081;     // HTTP JSON API (React web app)
 
     uint32_t WorkerTimeout = 10;
 

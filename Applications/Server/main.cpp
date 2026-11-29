@@ -1,11 +1,13 @@
 
 #include <iostream>
+#include <thread>
 #include "TcpServer.h"
 #include "Config.h"
 #include "MessageHandler.h"
 #include "database.h"
 #include "schema.h"
 #include "userrepository.h"
+#include "HttpApi.h"
 
 int main()
 {
@@ -15,6 +17,9 @@ int main()
 		Database database("forge.db");
 
 		InitializeSchema(database);
+
+		// HTTP API for the React web app runs on its own thread (and its own DB connection).
+		std::thread(RunHttpApi, "forge.db", config.HttpPort).detach();
 
 		UserRepository users(database);
 		TcpServer server(config.Port, users);

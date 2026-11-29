@@ -1,6 +1,7 @@
 
 #include "userrepository.h"
 #include <chrono>
+#include <passwordhasher.h>
 
 
 static int64_t ToSeconds(std::chrono::system_clock::time_point tp)
@@ -46,16 +47,18 @@ std::shared_ptr<User> UserRepository::Create(const std::string& username, const 
     )");
 
     auto createdAt = std::chrono::system_clock::now();
+    std::string passwordHash = PasswordHasher::Hash(password);
 
     stmt.Bind(1, username);
     stmt.Bind(2, email);
-    stmt.Bind(3, password);                      // TODO: hash
+    stmt.Bind(3, passwordHash);
     stmt.Bind(4, username);                      // display name defaults to username
     stmt.Bind(5, ToSeconds(createdAt));
 
     stmt.Step();                                 // throws DatabaseError on UNIQUE violation
 
-    auto user = std::make_shared<User>(static_cast<int>(Db.LastInsertId()), username, email, password);
+    // From here on User::GetPassword() holds the hash, never the plain-text password
+    auto user = std::make_shared<User>(static_cast<int>(Db.LastInsertId()), username, email, passwordHash);
     user->SetCreatedAt(createdAt);
     return user;
 }

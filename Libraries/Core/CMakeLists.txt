@@ -7,6 +7,7 @@ target_sources(Core
         src/authentication.cpp
         src/usermanager.cpp
         src/userrepository.cpp
+        src/passwordhasher.cpp
 )
 
 target_include_directories(Core
@@ -17,4 +18,6 @@ target_include_directories(Core
 target_link_libraries(Core
 	PUBLIC
         Database
+    PRIVATE
+        bcrypt
 )

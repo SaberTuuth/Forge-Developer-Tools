@@ -1,6 +1,7 @@
 
 #include "authentication.h"
 #include "usermanager.h"
+#include "passwordhasher.h"
 #include <chrono>
 
 AuthManager::AuthManager(UserManager& userManager)
@@ -16,7 +17,7 @@ LoginResult AuthManager::Login(const std::string& username, const std::string& p
         return LoginResult::UserNotFound;
     }
 
-    if (user->GetPassword() != password)
+    if (!PasswordHasher::Verify(password, user->GetPassword()))
     {
         return LoginResult::InvalidCredentials;
     }

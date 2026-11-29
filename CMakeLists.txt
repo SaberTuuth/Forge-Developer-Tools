@@ -13,6 +13,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 enable_testing()
 
 include(cmake/sqlite.cmake)
+include(cmake/httplib.cmake)
+include(cmake/json.cmake)
 
 add_subdirectory(Libraries/Core)
 add_subdirectory(Libraries/Networking)
