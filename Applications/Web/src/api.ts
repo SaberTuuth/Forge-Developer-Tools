@@ -1,4 +1,4 @@
-import { TaskPriority, TaskStatus, type Project, type Task, type User } from './types'
+import { TaskPriority, TaskStatus, type BoardColumn, type Project, type Task, type User } from './types'
 
 // Thin wrapper over fetch for the C++ Server's HTTP API (Applications/Server/HttpApi.cpp).
 // In dev, Vite proxies /api to the server (see vite.config.ts), so there's no CORS to deal with.
@@ -101,12 +101,18 @@ export const api = {
   createProject: (name: string, description: string) =>
     request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name, description }) }),
 
+  getColumns: (projectId: number) => request<BoardColumn[]>(`/projects/${projectId}/columns`),
+  createColumn: (projectId: number, title: string) =>
+    request<BoardColumn>(`/projects/${projectId}/columns`, { method: 'POST', body: JSON.stringify({ title }) }),
+  renameColumn: (projectId: number, key: number, title: string) =>
+    request<BoardColumn>(`/projects/${projectId}/columns/${key}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+
   getProjectTasks: (projectId: number) => request<Task[]>(`/projects/${projectId}/tasks`),
   createTask: (
     projectId: number,
     title: string,
     description = '',
-    status: TaskStatus = TaskStatus.Todo,
+    status: number = TaskStatus.Todo,
     priority: TaskPriority = TaskPriority.Medium,
   ) =>
     request<Task>(`/projects/${projectId}/tasks`, {

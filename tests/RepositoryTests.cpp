@@ -26,7 +26,7 @@ static void TestSchemaIsIdempotent()
 	InitializeSchema(db); // second run must be a no-op
 	auto stmt = db.Prepare("PRAGMA user_version;");
 	CHECK(stmt.Step());
-	CHECK(stmt.GetInt(0) == 1);
+	CHECK(stmt.GetInt(0) == 2);
 }
 
 static void TestProjects()

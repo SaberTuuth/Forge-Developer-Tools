@@ -1,6 +1,7 @@
 #include "HttpApi.h"
 
 #include <chrono>
+#include <climits>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -66,7 +67,14 @@ namespace
         };
     }
 
+    // Shape must match `BoardColumn` in Applications/Web/src/types.ts.
+    json ToJson(const BoardColumn& column)
+    {
+        return { { "key", column.key }, { "title", column.title } };
+    }
+
     constexpr size_t MaxTaskTitleLength = 200;
+    constexpr size_t MaxColumnTitleLength = 100;
 
     std::string Trim(const std::string& text)
     {
@@ -315,6 +323,98 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
             return user;
         };
 
+        // Board columns of one project, left to right.
+        server.Get(R"(/api/projects/(\d+)/columns)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            json list = json::array();
+            for (const auto& column : tasks.ListColumns(projectId))
+            {
+                list.push_back(ToJson(column));
+            }
+            SendJson(res, 200, list);
+        });
+
+        // Body: { "title": string }. The new column goes at the right end of the board.
+        server.Post(R"(/api/projects/(\d+)/columns)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string title = Trim(GetString(body, "title"));
+            if (title.empty())
+            {
+                SendError(res, 400, "Column title is required.");
+                return;
+            }
+            if (title.size() > MaxColumnTitleLength)
+            {
+                SendError(res, 400, "Column title must be at most 100 characters.");
+                return;
+            }
+
+            try
+            {
+                SendJson(res, 201, ToJson(tasks.CreateColumn(projectId, title)));
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Create column failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not save the column.");
+            }
+        });
+
+        // Body: { "title": string }. Renames the column; its tasks stay in it.
+        server.Patch(R"(/api/projects/(\d+)/columns/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            int key = 0;
+            try
+            {
+                key = std::stoi(req.matches[2].str());
+            }
+            catch (const std::exception&)
+            {
+                SendError(res, 400, "Invalid column id.");
+                return;
+            }
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string title = Trim(GetString(body, "title"));
+            if (title.empty())
+            {
+                SendError(res, 400, "Column title is required.");
+                return;
+            }
+            if (title.size() > MaxColumnTitleLength)
+            {
+                SendError(res, 400, "Column title must be at most 100 characters.");
+                return;
+            }
+
+            try
+            {
+                if (!tasks.RenameColumn(projectId, key, title))
+                {
+                    SendError(res, 404, "Column not found.");
+                    return;
+                }
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Rename column failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not save the column.");
+                return;
+            }
+            SendJson(res, 200, ToJson(BoardColumn{ key, title }));
+        });
+
         // Tasks of one project, ordered by id.
         server.Get(R"(/api/projects/(\d+)/tasks)", [&](const httplib::Request& req, httplib::Response& res) {
             int projectId = 0;
@@ -353,9 +453,20 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
 
             int status = 0;
             int priority = 0;
-            if (!GetEnumField(body, "status", static_cast<int>(TaskStatus::Done), static_cast<int>(TaskStatus::Todo), status))
+            // status is the key of one of this project's columns (To Do by default).
+            if (!GetEnumField(body, "status", INT_MAX, static_cast<int>(TaskStatus::Todo), status))
             {
-                SendError(res, 400, "Task status must be an integer from 0 to 3.");
+                SendError(res, 400, "Task status must be a column number.");
+                return;
+            }
+            bool columnExists = false;
+            for (const auto& column : tasks.ListColumns(projectId))
+            {
+                if (column.key == status) columnExists = true;
+            }
+            if (!columnExists)
+            {
+                SendError(res, 400, "That column does not exist in this project.");
                 return;
             }
             if (!GetEnumField(body, "priority", static_cast<int>(TaskPriority::Critical), static_cast<int>(TaskPriority::Medium), priority))

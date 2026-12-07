@@ -1,37 +1,22 @@
 import { useState } from 'react'
+import EditableTitle from './editabletitle.tsx'
+import InlineAdd from './inlineadd.tsx'
 import TaskCard from './taskcard.tsx'
-import type { Task, TaskStatus } from './types'
+import type { Task } from './types'
 
 interface TaskColumnProps {
     title: string
-    status: TaskStatus
+    status: number // the column's key; tasks in this column have this status
     tasks: Task[]
-    onDropTask: (taskId: number, status: TaskStatus) => void
-    onAddTask: (status: TaskStatus, title: string) => void
+    onDropTask: (taskId: number, status: number) => void
+    onAddTask: (status: number, title: string) => void
+    onRename: (status: number, title: string) => void
 }
 
-// A board column (list). Cards can be dropped onto it to change their status.
-function TaskColumn({ title, status, tasks, onDropTask, onAddTask }: TaskColumnProps) {
+// A board column (list). Cards can be dropped onto it to change their status, and its title
+// can be clicked to rename it.
+function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename }: TaskColumnProps) {
     const [dragOver, setDragOver] = useState(false)
-    const [adding, setAdding] = useState(false) // is the "new task" text box open?
-    const [draft, setDraft] = useState('')
-
-    function closeForm() {
-        setAdding(false)
-        setDraft('')
-    }
-
-    function submitTask(e: React.SyntheticEvent) {
-        e.preventDefault() // stop the form from reloading the page
-        const text = draft.trim()
-        if (!text) return
-        onAddTask(status, text)
-        setDraft('') // keep the box open so several tasks can be added in a row
-    }
-
-    function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-        if (e.key === 'Enter' && !e.shiftKey) submitTask(e) // Enter adds, Shift+Enter is a new line
-    }
 
     function handleDragOver(e: React.DragEvent<HTMLElement>) {
         e.preventDefault() // required, otherwise the browser never fires onDrop
@@ -59,7 +44,7 @@ function TaskColumn({ title, status, tasks, onDropTask, onAddTask }: TaskColumnP
             onDrop={handleDrop}
         >
             <header className="task-column-header">
-                <h3>{title}</h3>
+                <EditableTitle value={title} maxLength={100} onSave={(t) => onRename(status, t)} />
                 <span className="task-count">{tasks.length}</span>
             </header>
 
@@ -69,33 +54,14 @@ function TaskColumn({ title, status, tasks, onDropTask, onAddTask }: TaskColumnP
                 ))}
             </div>
 
-            {adding ? (
-                <form
-                    className="add-task-form"
-                    onSubmit={submitTask}
-                    onKeyDown={(e) => e.key === 'Escape' && closeForm()} // works from the text box or the buttons
-                >
-                    <textarea
-                        autoFocus
-                        rows={2}
-                        maxLength={200} // same limit the server enforces
-                        placeholder="Enter a title for this task…"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                    />
-                    <div className="add-task-actions">
-                        <button type="submit" className="add-task-submit">Add task</button>
-                        <button type="button" className="add-task-cancel" aria-label="Cancel" onClick={closeForm}>
-                            ✕
-                        </button>
-                    </div>
-                </form>
-            ) : (
-                <button type="button" className="add-task" onClick={() => setAdding(true)}>
-                    + Add task
-                </button>
-            )}
+            <InlineAdd
+                label="Add task"
+                placeholder="Enter a title for this task…"
+                submitLabel="Add task"
+                maxLength={200} // same limit the server enforces
+                keepOpen
+                onSubmit={(text) => onAddTask(status, text)}
+            />
         </section>
     )
 }

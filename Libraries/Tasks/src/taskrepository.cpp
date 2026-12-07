@@ -117,3 +117,51 @@ void TaskRepository::RemoveTask(int taskId) {
 	stmt.Bind(1, taskId);
 	stmt.Step();
 }
+
+std::vector<BoardColumn> TaskRepository::ListColumns(int projectId) {
+	auto read = [&]() {
+		auto stmt = Db.Prepare("SELECT key, title FROM board_columns WHERE project_id = ? ORDER BY key;");
+		stmt.Bind(1, projectId);
+		std::vector<BoardColumn> columns;
+		while (stmt.Step())
+			columns.push_back({ stmt.GetInt(0), stmt.GetText(1) });
+		return columns;
+	};
+
+	auto columns = read();
+	if (!columns.empty())
+		return columns;
+
+	// First visit: seed the defaults. The keys match the old fixed statuses, so tasks created
+	// before columns existed land in the right column.
+	static const char* defaults[] = { "To Do", "In Progress", "In Review", "Done" };
+	for (int key = 0; key < 4; ++key) {
+		auto stmt = Db.Prepare("INSERT OR IGNORE INTO board_columns (project_id, key, title) VALUES (?, ?, ?);");
+		stmt.Bind(1, projectId);
+		stmt.Bind(2, key);
+		stmt.Bind(3, std::string(defaults[key]));
+		stmt.Step();
+	}
+	return read();
+}
+
+BoardColumn TaskRepository::CreateColumn(int projectId, const std::string& title) {
+	const auto existing = ListColumns(projectId); // also makes sure the defaults exist
+	const int key = existing.empty() ? 0 : existing.back().key + 1; // ListColumns is ordered by key
+
+	auto stmt = Db.Prepare("INSERT INTO board_columns (project_id, key, title) VALUES (?, ?, ?);");
+	stmt.Bind(1, projectId);
+	stmt.Bind(2, key);
+	stmt.Bind(3, title);
+	stmt.Step();
+	return { key, title };
+}
+
+bool TaskRepository::RenameColumn(int projectId, int key, const std::string& title) {
+	auto stmt = Db.Prepare("UPDATE board_columns SET title = ? WHERE project_id = ? AND key = ?;");
+	stmt.Bind(1, title);
+	stmt.Bind(2, projectId);
+	stmt.Bind(3, key);
+	stmt.Step();
+	return Db.Changes() > 0;
+}

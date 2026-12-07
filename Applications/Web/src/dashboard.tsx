@@ -20,10 +20,7 @@ function Dashboard() {
             .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load projects."));
     }, []);
 
-    async function createProject() {
-        const name = window.prompt("Project name")?.trim();
-        if (!name) return;
-
+    async function createProject(name: string) {
         setError(null);
         try {
             const project = await api.createProject(name, "");

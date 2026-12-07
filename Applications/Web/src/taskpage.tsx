@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import InlineAdd from './inlineadd.tsx'
 import TaskColumn from './taskcolumn.tsx'
-import { TaskPriority, TaskStatus, type Project, type Task } from './types'
+import { TaskPriority, type BoardColumn, type Project, type Task } from './types'
 import './taskpage.css'
 import { api, ApiError, NETWORK_ERROR } from './api.ts'
-
-const COLUMNS: { status: TaskStatus; title: string }[] = [
-    { status: TaskStatus.Todo, title: 'To Do' },
-    { status: TaskStatus.InProgress, title: 'In Progress' },
-    { status: TaskStatus.InReview, title: 'In Review' },
-    { status: TaskStatus.Done, title: 'Done' },
-]
 
 // Turns any thrown value into a message the user can act on.
 function describeError(err: unknown, fallback: string): string {
@@ -39,25 +33,33 @@ interface TaskPageProps {
 
 // Trello-style board for the selected project: one column per task status, cards drag between columns.
 function TaskPage({ project }: TaskPageProps) {
+    const [columns, setColumns] = useState<BoardColumn[]>([])
     const [tasks, setTasks] = useState<Task[]>([])
     const [loading, setLoading] = useState(false)
+    const [loadedFor, setLoadedFor] = useState<number | null>(null) // project the columns/tasks above belong to
     const [error, setError] = useState<string | null>(null)
     const nextTempId = useRef(-1) // temporary ids for cards not yet saved; never clash with real (positive) ids
 
     const projectId = project?.id ?? null
+    const ready = projectId !== null && loadedFor === projectId // don't show another project's columns while loading
 
     useEffect(() => {
         if (projectId === null) return
         let cancelled = false // ignore a slow response if the user has already switched project
+        setLoadedFor(null)
+        setColumns([])
         setTasks([])
         setError(null)
         setLoading(true)
-        api.getProjectTasks(projectId)
-            .then((loaded) => {
-                if (!cancelled) setTasks(loaded)
+        Promise.all([api.getColumns(projectId), api.getProjectTasks(projectId)])
+            .then(([loadedColumns, loadedTasks]) => {
+                if (cancelled) return
+                setColumns(loadedColumns)
+                setTasks(loadedTasks)
+                setLoadedFor(projectId)
             })
             .catch((err) => {
-                if (!cancelled) setError(describeError(err, 'Could not load tasks.'))
+                if (!cancelled) setError(describeError(err, 'Could not load the board.'))
             })
             .finally(() => {
                 if (!cancelled) setLoading(false)
@@ -72,11 +74,11 @@ function TaskPage({ project }: TaskPageProps) {
     }
 
     // Local only for now: the server has no endpoint to change a task's status yet.
-    function moveTask(taskId: number, status: TaskStatus) {
+    function moveTask(taskId: number, status: number) {
         setTasks((current) => current.map((t) => (t.id === taskId ? { ...t, status } : t)))
     }
 
-    async function addTask(status: TaskStatus, title: string) {
+    async function addTask(status: number, title: string) {
         if (projectId === null) return
         // Show the card straight away, then swap it for the saved one (or remove it on failure).
         const tempId = nextTempId.current--
@@ -101,6 +103,33 @@ function TaskPage({ project }: TaskPageProps) {
         }
     }
 
+    async function addColumn(title: string) {
+        if (projectId === null) return
+        setError(null)
+        try {
+            const column = await api.createColumn(projectId, title)
+            setColumns((current) => [...current, column])
+        } catch (err) {
+            setError(describeError(err, 'Could not create the column. Please try again.'))
+        }
+    }
+
+    // Shows the new title straight away; puts the old one back if the server rejects it.
+    async function renameColumn(key: number, title: string) {
+        if (projectId === null) return
+        const previous = columns.find((c) => c.key === key)?.title
+        setColumns((current) => current.map((c) => (c.key === key ? { ...c, title } : c)))
+        setError(null)
+        try {
+            await api.renameColumn(projectId, key, title)
+        } catch (err) {
+            if (previous !== undefined) {
+                setColumns((current) => current.map((c) => (c.key === key ? { ...c, title: previous } : c)))
+            }
+            setError(describeError(err, 'Could not rename the column. Please try again.'))
+        }
+    }
+
     return (
         <div className="task-page">
             {error && (
@@ -113,16 +142,28 @@ function TaskPage({ project }: TaskPageProps) {
             )}
             {loading && <div className="task-loading">Loading tasks…</div>}
             <div className="task-board">
-                {COLUMNS.map((col) => (
+                {ready && columns.map((col) => (
                     <TaskColumn
-                        key={col.status}
+                        key={col.key}
                         title={col.title}
-                        status={col.status}
-                        tasks={tasks.filter((t) => t.projectId === projectId && t.status === col.status)}
+                        status={col.key}
+                        tasks={tasks.filter((t) => t.projectId === projectId && t.status === col.key)}
                         onDropTask={moveTask}
                         onAddTask={addTask}
+                        onRename={renameColumn}
                     />
                 ))}
+                {ready && (
+                    <div className="task-column add-column">
+                        <InlineAdd
+                            label="Add column"
+                            placeholder="Enter a title for this column…"
+                            submitLabel="Add column"
+                            maxLength={100}
+                            onSubmit={addColumn}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     )

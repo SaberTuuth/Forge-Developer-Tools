@@ -1,3 +1,4 @@
+import InlineAdd from './inlineadd.tsx'
 import ProjectCard from './projectcard.tsx'
 import './sidebar.css'
 import type { Project } from './types'
@@ -6,7 +7,7 @@ interface SidebarProps {
     projects: Project[]
     selectedId: number | null
     onSelect: (projectId: number) => void
-    onCreate: () => void
+    onCreate: (name: string) => void
 }
 
 // The project list. It doesn't keep its own state: Dashboard owns the projects
@@ -27,9 +28,13 @@ function Sidebar({ projects, selectedId, onSelect, onCreate }: SidebarProps) {
                     />
                 ))}
 
-                <button type="button" className="add-task new-project" onClick={onCreate}>
-                    + New project
-                </button>
+                <InlineAdd
+                    label="New project"
+                    placeholder="Enter a name for this project…"
+                    submitLabel="Add project"
+                    maxLength={100}
+                    onSubmit={onCreate}
+                />
             </aside>
         </div>
     )

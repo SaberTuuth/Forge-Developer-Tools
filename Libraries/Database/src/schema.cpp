@@ -2,7 +2,7 @@
 #include "schema.h"
 
 // Bump this and add a migration step below whenever the schema changes.
-static constexpr int SchemaVersion = 1;
+static constexpr int SchemaVersion = 2;
 
 static int GetUserVersion(Database& db) {
 	auto stmt = db.Prepare("PRAGMA user_version;");
@@ -10,12 +10,22 @@ static int GetUserVersion(Database& db) {
 	return stmt.GetInt(0);
 }
 
+static void MigrateToV1(Database& db);
+static void MigrateToV2(Database& db);
+
 void InitializeSchema(Database& db) {
 
 	int version = GetUserVersion(db);
 	if (version >= SchemaVersion)
 		return;
 
+	if (version < 1)
+		MigrateToV1(db);
+	if (version < 2)
+		MigrateToV2(db);
+}
+
+static void MigrateToV1(Database& db) {
 	db.Execute(R"(
 		BEGIN;
 
@@ -63,6 +73,26 @@ void InitializeSchema(Database& db) {
 		CREATE INDEX IF NOT EXISTS idx_members_user ON project_members(user_id);
 
 		PRAGMA user_version = 1;
+
+		COMMIT;
+		)");
+}
+
+// Board columns, per project. A task's `status` is the `key` of one of its project's columns,
+// so existing tasks (status 0-3) keep working; the default four columns are created on demand
+// by TaskRepository::ListColumns.
+static void MigrateToV2(Database& db) {
+	db.Execute(R"(
+		BEGIN;
+
+		CREATE TABLE IF NOT EXISTS board_columns(
+			project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+			key INTEGER NOT NULL,
+			title TEXT NOT NULL,
+			PRIMARY KEY(project_id, key)
+		);
+
+		PRAGMA user_version = 2;
 
 		COMMIT;
 		)");

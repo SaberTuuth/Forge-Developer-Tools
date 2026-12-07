@@ -34,6 +34,13 @@ export interface Project {
   memberIds: number[]
 }
 
+// A column on a project's board. A task is in the column whose key equals its status.
+// The default columns (keys 0-3) match TaskStatus; users can add more, so keys can be higher.
+export interface BoardColumn {
+  key: number
+  title: string
+}
+
 export interface Task {
   id: number
   projectId: number
@@ -41,6 +48,6 @@ export interface Task {
   description: string
   creatorId: number
   assigneeId: number | null
-  status: TaskStatus
+  status: number // key of the board column the task is in
   priority: TaskPriority
 }

@@ -57,9 +57,3 @@
   border-color: rgba(170, 59, 255, 0.5);
   background: rgba(170, 59, 255, 0.1);
 }
-
-/* "+ New project" reuses the .add-task look from taskpage.css; just stretch it to the card width. */
-.new-project {
-  width: 100%;
-  box-sizing: border-box;
-}

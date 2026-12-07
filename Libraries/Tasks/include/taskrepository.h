@@ -6,6 +6,12 @@
 #include "database.h"
 #include <memory>
 
+// One column on a project's board. A task is in the column whose `key` equals its status.
+struct BoardColumn {
+	int key;
+	std::string title;
+};
+
 class TaskRepository {
 
 public:
@@ -21,6 +27,15 @@ public:
 	void ChangeTaskStatus(int taskId, TaskStatus status);
 	void ChangeTaskPriority(int taskId, TaskPriority priority);
 	void RemoveTask(int taskId);
+
+	// Columns of a project in display order. A project with none yet gets the default
+	// To Do / In Progress / In Review / Done (keys 0-3), so this never returns an empty list
+	// for an existing project.
+	std::vector<BoardColumn> ListColumns(int projectId);
+	// Appends a column with the next free key. Throws DatabaseError if the project doesn't exist.
+	BoardColumn CreateColumn(int projectId, const std::string& title);
+	// Returns false if the project has no column with that key.
+	bool RenameColumn(int projectId, int key, const std::string& title);
 
 private:
 	Database& Db;
