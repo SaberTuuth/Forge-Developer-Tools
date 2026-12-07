@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64" role="img" aria-label="Forge">
+  <path d="M22 16 L8 32 L22 48 M42 16 L56 32 L42 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 22 Q32 32 42 32 Q32 32 32 42 Q32 32 22 32 Q32 32 32 22 Z" fill="#F26B1D"/>
+  <text x="72" y="44" fill="currentColor" font-family="'Space Grotesk', system-ui, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.8">forge</text>
+</svg>

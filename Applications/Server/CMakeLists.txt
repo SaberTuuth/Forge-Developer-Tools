@@ -7,6 +7,8 @@ target_link_libraries(Server
     Networking
     Core
     Database
+    Project
+    Tasks
     httplib
     nlohmann_json::nlohmann_json
 )

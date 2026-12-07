@@ -1,4 +1,4 @@
-import type { Project, Task, User } from './types'
+import { TaskPriority, TaskStatus, type Project, type Task, type User } from './types'
 
 // Thin wrapper over fetch for the C++ Server's HTTP API (Applications/Server/HttpApi.cpp).
 // In dev, Vite proxies /api to the server (see vite.config.ts), so there's no CORS to deal with.
@@ -39,22 +39,41 @@ function setToken(value: string | null) {
   }
 }
 
+// status 0 means the request never got a response (server down, network error).
+export const NETWORK_ERROR = 0
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init?.headers,
+      },
+    })
+  } catch {
+    throw new ApiError(NETWORK_ERROR, 'Cannot reach the server. Is it running?')
+  }
   if (!response.ok) {
-    throw new ApiError(response.status, (await response.text()) || response.statusText)
+    let message = ''
+    try {
+      message = await response.text()
+    } catch {
+      // body unreadable: fall back to the status text
+    }
+    throw new ApiError(response.status, message || response.statusText || `Request failed (${response.status}).`)
   }
   if (response.status === 204) {
     return undefined as T
   }
-  return response.json() as Promise<T>
+  try {
+    return (await response.json()) as T
+  } catch {
+    // e.g. the server answered 200 with an empty body
+    throw new ApiError(response.status, 'Server sent an invalid response.')
+  }
 }
 
 async function authenticate(path: string, body: object): Promise<User> {
@@ -78,8 +97,23 @@ export const api = {
     }
   },
 
-  // Planned endpoints; the server doesn't implement these yet.
   getProjects: () => request<Project[]>('/projects'),
+  createProject: (name: string, description: string) =>
+    request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name, description }) }),
+
   getProjectTasks: (projectId: number) => request<Task[]>(`/projects/${projectId}/tasks`),
+  createTask: (
+    projectId: number,
+    title: string,
+    description = '',
+    status: TaskStatus = TaskStatus.Todo,
+    priority: TaskPriority = TaskPriority.Medium,
+  ) =>
+    request<Task>(`/projects/${projectId}/tasks`, {
+      method: 'POST',
+      body: JSON.stringify({ title, description, status, priority }),
+    }),
+
+  // Planned endpoint; the server doesn't implement this yet.
   getMyTasks: () => request<Task[]>('/tasks/mine'),
 }

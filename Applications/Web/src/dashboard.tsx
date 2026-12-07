@@ -1,5 +1,52 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import Sidebar from "./sidebar";
-import type { Project, User } from "./types";
+import TaskPage from "./taskpage";
+import type { Project } from "./types";
+
+// Owns which project is selected, so the sidebar (which changes it) and the
+// task board (which shows its tasks) stay in sync. Projects come from GET /api/projects.
+function Dashboard() {
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        api.getProjects()
+            .then((loaded) => {
+                setProjects(loaded);
+                setSelectedId(loaded[0]?.id ?? null);
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load projects."));
+    }, []);
+
+    async function createProject() {
+        const name = window.prompt("Project name")?.trim();
+        if (!name) return;
+
+        setError(null);
+        try {
+            const project = await api.createProject(name, "");
+            setProjects((current) => [...current, project]);
+            setSelectedId(project.id); // open the new (empty) project right away
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Could not create project.");
+        }
+    }
+
+    const selected = projects.find((p) => p.id === selectedId) ?? null;
+
+    return (
+        <div className="app-layout">
+            <Sidebar
+                projects={projects}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onCreate={createProject}
+            />
+            {error && <p role="alert" style={{ color: "crimson" }}>{error}</p>}
+            <TaskPage project={selected} />
+        </div>
+    );
+}
 export default Dashboard;

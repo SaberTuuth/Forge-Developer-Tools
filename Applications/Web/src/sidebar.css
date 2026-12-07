@@ -1,0 +1,65 @@
+.side-container {
+  flex: 0 0 220px;
+  padding: 16px 12px;
+  text-align: left;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.project-card {
+  margin-bottom: 8px;
+   display: flex;
+  align-items: center;
+}
+
+.project-card-button {
+  width: 100%;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #f1f2f4;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-card-button:hover {
+  background: #e4e6ea;
+}
+
+.project-details-btn {
+  background: #868686;
+  border: #00000000;
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text);
+  margin-left: auto;
+}
+.project-details-btn:hover {
+  background: var(--code-bg);
+}
+
+.project-card-button h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.project-card-button p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #44546f;
+}
+
+/* The project whose tasks are on the board. */
+.project-card.selected .project-card-button {
+  border-color: rgba(170, 59, 255, 0.5);
+  background: rgba(170, 59, 255, 0.1);
+}
+
+/* "+ New project" reuses the .add-task look from taskpage.css; just stretch it to the card width. */
+.new-project {
+  width: 100%;
+  box-sizing: border-box;
+}

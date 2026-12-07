@@ -1,38 +1,35 @@
-import {useState} from 'react'
 import ProjectCard from './projectcard.tsx'
+import './sidebar.css'
+import type { Project } from './types'
 
-interface DraftProject {
-    id: number
-    name: string
-    description: string
+interface SidebarProps {
+    projects: Project[]
+    selectedId: number | null
+    onSelect: (projectId: number) => void
+    onCreate: () => void
 }
 
-function Sidebar () {
-
-    const [projects, setProjects] = useState<DraftProject[]>([])
-
-   function addProject() {
-        setProjects((current) => [
-            ...current,
-            {
-                id: Date.now(),                       // simple unique key until the server assigns ids
-                name: `Project ${current.length + 1}`,
-                description: 'New project',
-            },
-        ])
-    }
-
+// The project list. It doesn't keep its own state: Dashboard owns the projects
+// and the selection, and the sidebar just reports clicks back up.
+function Sidebar({ projects, selectedId, onSelect, onCreate }: SidebarProps) {
     return (
         <div className="side-container">
             <aside className="side-bar">
                 <h2>Projects</h2>
 
                 {projects.map((p) => (
-                    <ProjectCard key={p.id} name={p.name} description={p.description} />
+                    <ProjectCard
+                        key={p.id}
+                        name={p.name}
+                        description={p.description}
+                        selected={p.id === selectedId}
+                        onClick={() => onSelect(p.id)}
+                    />
                 ))}
-                
-                <button type="button" onClick={addProject}>New Project</button>
 
+                <button type="button" className="add-task new-project" onClick={onCreate}>
+                    + New project
+                </button>
             </aside>
         </div>
     )

@@ -11,6 +11,10 @@
 
 #include "database.h"
 #include "passwordhasher.h"
+#include "ProjectManager.h"
+#include "Projectrepository.h"
+#include "task.h"
+#include "taskrepository.h"
 #include "user.h"
 #include "usermanager.h"
 #include "userrepository.h"
@@ -27,6 +31,67 @@ namespace
             { "username", user.GetUsername() },
             { "displayName", user.GetDisplayName() },
         };
+    }
+
+    // Shape must match `Project` in Applications/Web/src/types.ts.
+    json ToJson(const Project& project)
+    {
+        json members = json::array();
+        for (int id : project.getMemberIds())
+        {
+            members.push_back(id);
+        }
+        return {
+            { "id", project.GetId() },
+            { "name", project.GetName() },
+            { "description", project.GetDescription() },
+            { "ownerId", project.GetOwnerId() },
+            { "memberIds", members },
+        };
+    }
+
+    // Shape must match `Task` in Applications/Web/src/types.ts. Enums are sent as integers.
+    json ToJson(const Task& task)
+    {
+        const auto assignee = task.GetAssigneeId();
+        return {
+            { "id", task.GetId() },
+            { "projectId", task.GetProjectId() },
+            { "title", task.GetTitle() },
+            { "description", task.GetDescription() },
+            { "creatorId", task.GetCreatorId() },
+            { "assigneeId", assignee ? json(*assignee) : json(nullptr) },
+            { "status", static_cast<int>(task.GetStatus()) },
+            { "priority", static_cast<int>(task.GetPriority()) },
+        };
+    }
+
+    constexpr size_t MaxTaskTitleLength = 200;
+
+    std::string Trim(const std::string& text)
+    {
+        const char* spaces = " \t\r\n";
+        const auto first = text.find_first_not_of(spaces);
+        if (first == std::string::npos) return {};
+        const auto last = text.find_last_not_of(spaces);
+        return text.substr(first, last - first + 1);
+    }
+
+    // Reads an optional integer field in [0, max]. Missing -> fallback. Present but wrong type
+    // or out of range -> returns false so the caller can send a 400.
+    bool GetEnumField(const json& body, const char* key, int max, int fallback, int& out)
+    {
+        auto it = body.find(key);
+        if (it == body.end() || it->is_null())
+        {
+            out = fallback;
+            return true;
+        }
+        if (!it->is_number_integer()) return false;
+        const auto value = it->get<long long>();
+        if (value < 0 || value > max) return false;
+        out = static_cast<int>(value);
+        return true;
     }
 
     void SendJson(httplib::Response& res, int status, const json& body)
@@ -79,6 +144,9 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
         Database database(dbPath);
         UserRepository repository(database);
         UserManager users(repository);
+        ProjectRepository projectRepository(database);
+        ProjectManager projects(projectRepository);
+        TaskRepository tasks(database);
 
         // token -> user id. In memory only, so restarting the server logs everyone out.
         std::unordered_map<std::string, int> sessions;
@@ -163,6 +231,152 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
         server.Post("/api/auth/logout", [&](const httplib::Request& req, httplib::Response& res) {
             sessions.erase(BearerToken(req));
             res.status = 204;
+        });
+
+        // Projects the logged-in user is a member of (owners included).
+        server.Get("/api/projects", [&](const httplib::Request& req, httplib::Response& res) {
+            auto user = currentUser(req);
+            if (!user)
+            {
+                SendError(res, 401, "Not logged in.");
+                return;
+            }
+
+            json list = json::array();
+            for (const auto& project : projects.ListForUser(user->GetId()))
+            {
+                list.push_back(ToJson(*project));
+            }
+            SendJson(res, 200, list);
+        });
+
+        // Body: { "name": string, "description"?: string }. The logged-in user becomes the owner.
+        server.Post("/api/projects", [&](const httplib::Request& req, httplib::Response& res) {
+            auto user = currentUser(req);
+            if (!user)
+            {
+                SendError(res, 401, "Not logged in.");
+                return;
+            }
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string name = GetString(body, "name");
+            const std::string description = GetString(body, "description");
+            if (name.empty())
+            {
+                SendError(res, 400, "Project name is required.");
+                return;
+            }
+
+            std::shared_ptr<Project> project;
+            try
+            {
+                project = projects.CreateProject(name, description, user->GetId());
+            }
+            catch (const DatabaseError&)
+            {
+                SendError(res, 409, "A project with that name already exists.");
+                return;
+            }
+            SendJson(res, 201, ToJson(*project));
+        });
+
+        // For /api/projects/<id>/... routes: checks login, that the project exists and that the
+        // user is a member. On failure sends 400/401/403/404 and returns nullptr.
+        auto requireProjectMember = [&](const httplib::Request& req, httplib::Response& res, int& projectId) -> std::shared_ptr<User> {
+            auto user = currentUser(req);
+            if (!user)
+            {
+                SendError(res, 401, "Not logged in.");
+                return nullptr;
+            }
+            try
+            {
+                projectId = std::stoi(req.matches[1].str());
+            }
+            catch (const std::exception&) // invalid_argument / out_of_range
+            {
+                SendError(res, 400, "Invalid project id.");
+                return nullptr;
+            }
+            auto project = projects.GetProject(projectId);
+            if (!project)
+            {
+                SendError(res, 404, "Project not found.");
+                return nullptr;
+            }
+            if (!project->hasMember(user->GetId()))
+            {
+                SendError(res, 403, "You are not a member of this project.");
+                return nullptr;
+            }
+            return user;
+        };
+
+        // Tasks of one project, ordered by id.
+        server.Get(R"(/api/projects/(\d+)/tasks)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            json list = json::array();
+            for (const auto& task : tasks.GetTasksByProjectId(projectId))
+            {
+                list.push_back(ToJson(task));
+            }
+            SendJson(res, 200, list);
+        });
+
+        // Body: { "title": string, "description"?: string, "status"?: 0-3, "priority"?: 0-3 }.
+        // The logged-in user becomes the creator.
+        server.Post(R"(/api/projects/(\d+)/tasks)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            auto user = requireProjectMember(req, res, projectId);
+            if (!user) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string title = Trim(GetString(body, "title"));
+            if (title.empty())
+            {
+                SendError(res, 400, "Task title is required.");
+                return;
+            }
+            if (title.size() > MaxTaskTitleLength)
+            {
+                SendError(res, 400, "Task title must be at most 200 characters.");
+                return;
+            }
+            const std::string description = GetString(body, "description");
+
+            int status = 0;
+            int priority = 0;
+            if (!GetEnumField(body, "status", static_cast<int>(TaskStatus::Done), static_cast<int>(TaskStatus::Todo), status))
+            {
+                SendError(res, 400, "Task status must be an integer from 0 to 3.");
+                return;
+            }
+            if (!GetEnumField(body, "priority", static_cast<int>(TaskPriority::Critical), static_cast<int>(TaskPriority::Medium), priority))
+            {
+                SendError(res, 400, "Task priority must be an integer from 0 to 3.");
+                return;
+            }
+
+            std::shared_ptr<Task> task;
+            try
+            {
+                task = tasks.CreateTask(projectId, title, description, user->GetId(), std::nullopt,
+                    static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority));
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Create task failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not save the task.");
+                return;
+            }
+            SendJson(res, 201, ToJson(*task));
         });
 
         // Turn uncaught exceptions (e.g. a DatabaseError) into a 500 instead of killing the thread.
