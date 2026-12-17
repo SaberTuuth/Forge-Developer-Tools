@@ -125,4 +125,7 @@ export const api = {
 
   // Planned endpoint; the server doesn't implement this yet.
   getMyTasks: () => request<Task[]>('/tasks/mine'),
+  deleteTask: (projectId: number, taskId: number) => request<void>(`/projects/${projectId}/tasks/${taskId}`, { method: 'DELETE' }),
+  updateTask: (projectId: number, taskId: number, updates: Partial<Omit<Task, 'id' | 'projectId'>>) =>
+    request<Task>(`/projects/${projectId}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(updates) }),
 }

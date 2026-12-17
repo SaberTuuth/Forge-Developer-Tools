@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import Sidebar from "./sidebar";
 import TaskPage from "./taskpage";
-import type { User, Project } from "./types";
+import type { User, Project, Task } from "./types";
 import Forgeheader from "./forgeheader";
 import ProjectOptionsDialog from "./projectoptionsdialog";
 
 interface DashboardProps {
     user: User
+    tasks: Task; // all tasks across all projects, for the "My Tasks" view
 }
 
 // Owns which project is selected, so the sidebar (which changes it) and the
@@ -17,7 +18,7 @@ function Dashboard({ user }: DashboardProps) {
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [optionsId, setOptionsId] = useState<number | null>(null);
-
+    
 
 
     useEffect(() => {

@@ -542,6 +542,113 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
             SendJson(res, 201, ToJson(*task));
         });
 
+        // Loads the task named in the URL and checks it belongs to the project in the URL, so a
+        // member of one project can't touch another project's tasks. Sends 404 and returns null if not.
+        auto findProjectTask = [&](const httplib::Request& req, httplib::Response& res, int projectId) -> std::shared_ptr<Task> {
+            int taskId = 0;
+            try
+            {
+                taskId = std::stoi(req.matches[2].str());
+            }
+            catch (const std::exception&)
+            {
+                SendError(res, 400, "Invalid task id.");
+                return nullptr;
+            }
+            auto task = tasks.GetTask(taskId);
+            if (!task || task->GetProjectId() != projectId)
+            {
+                SendError(res, 404, "Task not found.");
+                return nullptr;
+            }
+            return task;
+        };
+
+        // Body: any of { "title", "description", "status", "priority" }; omitted fields are kept.
+        server.Patch(R"(/api/projects/(\d+)/tasks/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto existing = findProjectTask(req, res, projectId);
+            if (!existing) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            std::string title = existing->GetTitle();
+            if (body.contains("title"))
+            {
+                title = Trim(GetString(body, "title"));
+                if (title.empty())
+                {
+                    SendError(res, 400, "Task title is required.");
+                    return;
+                }
+                if (title.size() > MaxTaskTitleLength)
+                {
+                    SendError(res, 400, "Task title must be at most 200 characters.");
+                    return;
+                }
+            }
+            const std::string description = body.contains("description") ? GetString(body, "description") : existing->GetDescription();
+
+            int status = static_cast<int>(existing->GetStatus());
+            if (!GetEnumField(body, "status", INT_MAX, status, status))
+            {
+                SendError(res, 400, "Task status must be a column number.");
+                return;
+            }
+            bool columnExists = false;
+            for (const auto& column : tasks.ListColumns(projectId))
+            {
+                if (column.key == status) columnExists = true;
+            }
+            if (!columnExists)
+            {
+                SendError(res, 400, "That column does not exist in this project.");
+                return;
+            }
+            int priority = static_cast<int>(existing->GetPriority());
+            if (!GetEnumField(body, "priority", static_cast<int>(TaskPriority::Critical), priority, priority))
+            {
+                SendError(res, 400, "Task priority must be an integer from 0 to 3.");
+                return;
+            }
+
+            Task updated(existing->GetId(), projectId, title, description, existing->GetCreatorId(),
+                existing->GetAssigneeId(), static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority));
+            try
+            {
+                tasks.UpdateTask(updated);
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Update task failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not save the task.");
+                return;
+            }
+            SendJson(res, 200, ToJson(updated));
+        });
+
+        // Any project member can delete a task.
+        server.Delete(R"(/api/projects/(\d+)/tasks/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto existing = findProjectTask(req, res, projectId);
+            if (!existing) return;
+
+            try
+            {
+                tasks.RemoveTask(existing->GetId());
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Delete task failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not delete the task.");
+                return;
+            }
+            res.status = 204;
+        });
+
         // Turn uncaught exceptions (e.g. a DatabaseError) into a 500 instead of killing the thread.
         server.set_exception_handler([](const httplib::Request&, httplib::Response& res, std::exception_ptr ep) {
             try

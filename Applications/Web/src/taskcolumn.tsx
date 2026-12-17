@@ -11,11 +11,12 @@ interface TaskColumnProps {
     onDropTask: (taskId: number, status: number) => void
     onAddTask: (status: number, title: string) => void
     onRename: (status: number, title: string) => void
+    onSelectTask: (task: Task) => void
 }
 
 // A board column (list). Cards can be dropped onto it to change their status, and its title
 // can be clicked to rename it.
-function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename }: TaskColumnProps) {
+function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename, onSelectTask }: TaskColumnProps) {
     const [dragOver, setDragOver] = useState(false)
 
     function handleDragOver(e: React.DragEvent<HTMLElement>) {
@@ -50,7 +51,7 @@ function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename }: T
 
             <div className="task-list">
                 {tasks.map((task) => (
-                    <TaskCard key={task.id} task={task} />
+                    <TaskCard key={task.id} task={task} onSelect={onSelectTask} />
                 ))}
             </div>
 

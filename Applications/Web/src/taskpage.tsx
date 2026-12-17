@@ -3,6 +3,7 @@ import InlineAdd from './inlineadd.tsx'
 import TaskColumn from './taskcolumn.tsx'
 import { TaskPriority, type BoardColumn, type Project, type Task } from './types'
 import './taskpage.css'
+import TaskOptionsDialog from './taskoptionsdialog.tsx'
 import { api, ApiError, NETWORK_ERROR } from './api.ts'
 
 // Turns any thrown value into a message the user can act on.
@@ -38,6 +39,7 @@ function TaskPage({ project }: TaskPageProps) {
     const [loading, setLoading] = useState(false)
     const [loadedFor, setLoadedFor] = useState<number | null>(null) // project the columns/tasks above belong to
     const [error, setError] = useState<string | null>(null)
+    const [selectedTask, setSelectedTask] = useState<Task | null>(null) // task open in the options dialog
     const nextTempId = useRef(-1) // temporary ids for cards not yet saved; never clash with real (positive) ids
 
     const projectId = project?.id ?? null
@@ -50,6 +52,7 @@ function TaskPage({ project }: TaskPageProps) {
         setColumns([])
         setTasks([])
         setError(null)
+        setSelectedTask(null)
         setLoading(true)
         Promise.all([api.getColumns(projectId), api.getProjectTasks(projectId)])
             .then(([loadedColumns, loadedTasks]) => {
@@ -130,6 +133,38 @@ function TaskPage({ project }: TaskPageProps) {
         }
     }
 
+    async function saveTask(task: Task) {
+        setError(null)
+        try {
+            const updated = await api.updateTask(task.projectId, task.id, {
+                title: task.title,
+                description: task.description,
+                status: task.status,
+                priority: task.priority,
+            })
+            setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)))
+        } catch (err) {
+            setError(describeError(err, 'Could not save the task. Please try again.'))
+        }
+    }
+
+    async function deleteTask(taskId: number) {
+        if (projectId === null) return
+        setError(null)
+        try {
+            await api.deleteTask(projectId, taskId)
+            setTasks((current) => current.filter((t) => t.id !== taskId))
+            setSelectedTask(null)
+        } catch (err) {
+            setError(describeError(err, 'Could not delete the task. Please try again.'))
+        }
+    }
+
+    // Cards still being created (negative temp id) have nothing on the server to edit yet.
+    function selectTask(task: Task) {
+        if (task.id > 0) setSelectedTask(task)
+    }
+
     return (
         <div className="task-page">
             {error && (
@@ -151,6 +186,7 @@ function TaskPage({ project }: TaskPageProps) {
                         onDropTask={moveTask}
                         onAddTask={addTask}
                         onRename={renameColumn}
+                        onSelectTask={selectTask}
                     />
                 ))}
                 {ready && (
@@ -165,6 +201,12 @@ function TaskPage({ project }: TaskPageProps) {
                     </div>
                 )}
             </div>
+            <TaskOptionsDialog
+                task={selectedTask}
+                onClose={() => setSelectedTask(null)}
+                onSave={saveTask}
+                onDelete={deleteTask}
+            />
         </div>
     )
 }
