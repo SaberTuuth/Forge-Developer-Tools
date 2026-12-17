@@ -323,6 +323,58 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
             return user;
         };
 
+        // Body: { "name": string, "description"?: string }. Any member can edit the project.
+        server.Put(R"(/api/projects/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            auto user = requireProjectMember(req, res, projectId);
+            if (!user) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string name = Trim(GetString(body, "name"));
+            const std::string description = Trim(GetString(body, "description"));
+            if (name.empty())
+            {
+                SendError(res, 400, "Project name is required.");
+                return;
+            }
+            if (name.size() > MaxColumnTitleLength) // same 100-character limit as the UI
+            {
+                SendError(res, 400, "Project name must be at most 100 characters.");
+                return;
+            }
+
+            try
+            {
+                auto project = projects.UpdateProject(projectId, name, description, user->GetId());
+                if (!project)
+                {
+                    SendError(res, 404, "Project not found.");
+                    return;
+                }
+                SendJson(res, 200, ToJson(*project));
+            }
+            catch (const DatabaseError&)
+            {
+                SendError(res, 409, "A project with that name already exists.");
+            }
+        });
+
+        // Owner only. The project's tasks, columns and memberships go with it (ON DELETE CASCADE).
+        server.Delete(R"(/api/projects/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            auto user = requireProjectMember(req, res, projectId);
+            if (!user) return;
+
+            if (!projects.RemoveProject(projectId, user->GetId()))
+            {
+                SendError(res, 403, "Only the project owner can delete it.");
+                return;
+            }
+            res.status = 204;
+        });
+
         // Board columns of one project, left to right.
         server.Get(R"(/api/projects/(\d+)/columns)", [&](const httplib::Request& req, httplib::Response& res) {
             int projectId = 0;

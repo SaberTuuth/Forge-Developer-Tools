@@ -1,0 +1,61 @@
+:root {
+    --forge-ink: #16181D;      /* logo tile */
+    --forge-header: #23262E;   /* a few shades lighter, so the tile still shows */
+    --forge-cream: #F4F1EC;    /* logo brackets */
+    --forge-orange: #F26B1D;   /* logo spark */
+}
+
+/* index.css was removed, so the browser's default 8px body margin was showing as white space around the header. */
+html, body, #root {
+    margin: 0;
+    padding: 0;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+.forge-header {
+    top: 0;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;   /* equal side columns keep the title truly centered */
+    align-items: center;
+    padding: 0.5rem 1rem;
+    background: var(--forge-header);
+    border-bottom: 3px solid var(--forge-orange);   /* orange accent line */
+    position: sticky;   /* stays in the flow, then sticks once it hits the top */
+        z-index: 10;        /* keeps task cards from sliding over it */
+
+
+}
+
+.forge-header-left  { justify-self: start; }
+.forge-header-right { justify-self: end; }
+
+.forge-header-center {
+    margin: 0;
+    font-size: 1.25rem;
+    white-space: nowrap;
+    color: var(--forge-cream);
+}
+
+.header-logo {
+    width: 36px;
+    height: 36px;
+    display: block;
+}
+
+.user-button {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;        /* makes the button a circle */
+    border: 2px solid var(--forge-cream);
+    background: var(--forge-orange);
+    color: var(--forge-ink);
+    font-weight: 600;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+.user-button:hover { border-color:  #FF8540; }

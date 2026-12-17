@@ -30,6 +30,14 @@ const std::string& Project::GetDescription() const {
 	return description;
 }
 
+void Project::SetName(const std::string& newName) {
+	name = newName;
+}
+
+void Project::SetDescription(const std::string& newDescription) {
+	description = newDescription;
+}
+
 int Project::GetId() const {
 	return id;
 }

@@ -20,6 +20,6 @@ function App() {
 
   if (checking) return <p>Loading…</p>
   if (!user) return <LoginPage onLoggedIn={setUser} />
-  return <Dashboard />
+  return <Dashboard user={user} />
 }
 export default App

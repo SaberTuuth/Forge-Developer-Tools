@@ -16,6 +16,9 @@ public:
 
     // Throws DatabaseError if the name is already taken.
     std::shared_ptr<Project> CreateProject(const std::string& name, const std::string& description, int ownerId);
+    // Any member can edit. Returns nullptr if the project doesn't exist or the requester isn't a
+    // member. Throws DatabaseError (cache untouched) if the name is already taken.
+    std::shared_ptr<Project> UpdateProject(int projectId, const std::string& name, const std::string& description, int requesterId);
     bool RemoveProject(int projectId, int requesterId);          // owner only
     bool AddMember(int projectId, int userId, int requesterId);  // any member can add
     bool RemoveMember(int projectId, int userId, int requesterId);

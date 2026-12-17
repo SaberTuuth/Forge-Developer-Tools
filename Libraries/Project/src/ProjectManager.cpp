@@ -26,6 +26,22 @@ std::shared_ptr<Project> ProjectManager::CreateProject(const std::string& name, 
 	return project;
 }
 
+std::shared_ptr<Project> ProjectManager::UpdateProject(int projectId, const std::string& name, const std::string& description, int requesterId) {
+	std::lock_guard<std::mutex> lock(mtx);
+	auto project = Find(projectId);
+	if (!project || !project->hasMember(requesterId)) {
+		return nullptr;
+	}
+	// Write a copy first so a failed save (e.g. duplicate name) leaves the cached project unchanged.
+	Project updated = *project;
+	updated.SetName(name);
+	updated.SetDescription(description);
+	m_Repo.Update(updated);
+	project->SetName(name);
+	project->SetDescription(description);
+	return project;
+}
+
 bool ProjectManager::RemoveProject(int projectId, int requesterId) {
 	std::lock_guard<std::mutex> lock(mtx);
 	auto project = Find(projectId);

@@ -22,6 +22,8 @@ public:
     const std::unordered_set<int>& getMemberIds() const;
 	const std::string& GetName() const;
     const std::string& GetDescription() const;
+    void SetName(const std::string& newName);
+    void SetDescription(const std::string& newDescription);
 	int GetId() const;
 	int GetOwnerId() const;
 	const std::vector<int>& GetTaskIds() const;

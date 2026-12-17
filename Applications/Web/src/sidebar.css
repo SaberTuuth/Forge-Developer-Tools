@@ -6,13 +6,15 @@
 }
 
 .project-card {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
   margin-bottom: 8px;
-   display: flex;
-  align-items: center;
 }
 
 .project-card-button {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 8px 12px;
   border: 2px solid transparent;
   border-radius: 8px;
@@ -26,19 +28,28 @@
   background: #e4e6ea;
 }
 
+/* Small square button sitting beside the card, same height as the card. */
 .project-details-btn {
-  background: #868686;
-  border: #00000000;
-  font-size: 18px;
-  line-height: 1;
-  padding: 4px 6px;
-  border-radius: 4px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #f1f2f4;
+  color: #44546f;
   cursor: pointer;
-  color: var(--text);
-  margin-left: auto;
+  transition: background 0.15s;
 }
+
 .project-details-btn:hover {
-  background: var(--code-bg);
+  background: #e4e6ea;
+}
+
+.project-details-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 .project-card-button h3 {
@@ -56,4 +67,66 @@
 .project-card.selected .project-card-button {
   border-color: rgba(170, 59, 255, 0.5);
   background: rgba(170, 59, 255, 0.1);
+}
+
+/* Project options modal (native <dialog>) */
+.project-dialog {
+  width: min(420px, 90vw);
+  padding: 20px;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.project-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.project-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.project-dialog label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-dialog input,
+.project-dialog textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid #c7cbd1;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.project-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.project-dialog-actions button {
+  padding: 8px 16px;
+  border: 1px solid #c7cbd1;
+  border-radius: 6px;
+  background: #f1f2f4;
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-dialog-actions button.primary {
+  border-color: var(--forge-orange, #F26B1D);
+  background: var(--forge-orange, #F26B1D);
+  color: #16181D;
+  font-weight: 600;
 }

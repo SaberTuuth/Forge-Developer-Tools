@@ -8,11 +8,12 @@ interface SidebarProps {
     selectedId: number | null
     onSelect: (projectId: number) => void
     onCreate: (name: string) => void
+    onOptions: (projectId: number) => void
 }
 
 // The project list. It doesn't keep its own state: Dashboard owns the projects
 // and the selection, and the sidebar just reports clicks back up.
-function Sidebar({ projects, selectedId, onSelect, onCreate }: SidebarProps) {
+function Sidebar({ projects, selectedId, onSelect, onCreate, onOptions }: SidebarProps) {
     return (
         <div className="side-container">
             <aside className="side-bar">
@@ -25,6 +26,7 @@ function Sidebar({ projects, selectedId, onSelect, onCreate }: SidebarProps) {
                         description={p.description}
                         selected={p.id === selectedId}
                         onClick={() => onSelect(p.id)}
+                        onOptions={() => onOptions(p.id)}
                     />
                 ))}
 
