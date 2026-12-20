@@ -77,9 +77,18 @@ function TaskPage({ project }: TaskPageProps) {
     }
 
     // Local only for now: the server has no endpoint to change a task's status yet.
-    function moveTask(taskId: number, status: number) {
-        setTasks((current) => current.map((t) => (t.id === taskId ? { ...t, status } : t)))
+    async function moveTask(taskId: number, status: number) {
+    const previous = tasks.find((t) => t.id === taskId)
+    if (projectId === null || taskId < 0 || !previous || previous.status === status) return
+    setTasks((cur) => cur.map((t) => (t.id === taskId ? { ...t, status } : t)))
+    setError(null)
+    try {
+        await api.updateTask(projectId, taskId, { status })
+    } catch (err) {
+        setTasks((cur) => cur.map((t) => (t.id === taskId ? { ...t, status: previous.status } : t)))
+        setError(describeError(err, 'Could not move the task. Please try again.'))
     }
+}
 
     async function addTask(status: number, title: string) {
         if (projectId === null) return
@@ -94,6 +103,7 @@ function TaskPage({ project }: TaskPageProps) {
             assigneeId: null,
             status,
             priority: TaskPriority.Medium,
+            dueDate: null,
         }
         setTasks((current) => [...current, pending])
         setError(null)
@@ -141,6 +151,7 @@ function TaskPage({ project }: TaskPageProps) {
                 description: task.description,
                 status: task.status,
                 priority: task.priority,
+                dueDate: task.dueDate,
             })
             setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)))
         } catch (err) {

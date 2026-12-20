@@ -15,10 +15,11 @@ static Task ReadTask(const Statement& stmt) {
 		stmt.GetInt(4),                                  // creator_id
 		assigneeId,                                      // assignee_id
 		static_cast<TaskStatus>(stmt.GetInt(6)),         // status
-		static_cast<TaskPriority>(stmt.GetInt(7)));      // priority
+		static_cast<TaskPriority>(stmt.GetInt(7)),       // priority
+		stmt.IsNull(8) ? std::nullopt : std::optional<std::string>(stmt.GetText(8)));   // due_date
 }
 
-static const char* TaskColumns = "id, project_id, title, description, creator_id, assignee_id, status, priority";
+static const char* TaskColumns = "id, project_id, title, description, creator_id, assignee_id, status, priority, due_date";
 
 static void BindAssignee(Statement& stmt, int index, std::optional<int> assigneeId) {
 	if (assigneeId)
@@ -53,7 +54,8 @@ void TaskRepository::UpdateTask(const Task& task) {
 			description = ?,
 			assignee_id = ?,
 			status = ?,
-			priority = ?
+			priority = ?,
+			due_date = ?
 		WHERE id = ?;
 	)");
 	stmt.Bind(1, task.GetTitle());
@@ -61,7 +63,11 @@ void TaskRepository::UpdateTask(const Task& task) {
 	BindAssignee(stmt, 3, task.GetAssigneeId());
 	stmt.Bind(4, static_cast<int>(task.GetStatus()));
 	stmt.Bind(5, static_cast<int>(task.GetPriority()));
-	stmt.Bind(6, task.GetId());
+	if (task.GetDueDate())
+		stmt.Bind(6, *task.GetDueDate());
+	else
+		stmt.Bind(6, nullptr);
+	stmt.Bind(7, task.GetId());
 	stmt.Step();
 }
 
@@ -162,6 +168,81 @@ bool TaskRepository::RenameColumn(int projectId, int key, const std::string& tit
 	stmt.Bind(1, title);
 	stmt.Bind(2, projectId);
 	stmt.Bind(3, key);
+	stmt.Step();
+	return Db.Changes() > 0;
+}
+
+std::vector<ChecklistItem> TaskRepository::ListChecklist(int taskId) {
+	auto stmt = Db.Prepare("SELECT id, task_id, text, done FROM checklist_items WHERE task_id = ? ORDER BY id;");
+	stmt.Bind(1, taskId);
+	std::vector<ChecklistItem> items;
+	while (stmt.Step())
+		items.push_back({ stmt.GetInt(0), stmt.GetInt(1), stmt.GetText(2), stmt.GetInt(3) != 0 });
+	return items;
+}
+
+ChecklistItem TaskRepository::AddChecklistItem(int taskId, const std::string& text) {
+	auto stmt = Db.Prepare("INSERT INTO checklist_items (task_id, text, done) VALUES (?, ?, 0);");
+	stmt.Bind(1, taskId);
+	stmt.Bind(2, text);
+	stmt.Step();
+	return { static_cast<int>(Db.LastInsertId()), taskId, text, false };
+}
+
+bool TaskRepository::UpdateChecklistItem(int taskId, int itemId, const std::string& text, bool done) {
+	auto stmt = Db.Prepare("UPDATE checklist_items SET text = ?, done = ? WHERE id = ? AND task_id = ?;");
+	stmt.Bind(1, text);
+	stmt.Bind(2, done ? 1 : 0);
+	stmt.Bind(3, itemId);
+	stmt.Bind(4, taskId);
+	stmt.Step();
+	return Db.Changes() > 0;
+}
+
+bool TaskRepository::RemoveChecklistItem(int taskId, int itemId) {
+	auto stmt = Db.Prepare("DELETE FROM checklist_items WHERE id = ? AND task_id = ?;");
+	stmt.Bind(1, itemId);
+	stmt.Bind(2, taskId);
+	stmt.Step();
+	return Db.Changes() > 0;
+}
+
+static Attachment ReadAttachment(const Statement& stmt) {
+	return { stmt.GetInt(0), stmt.GetInt(1), stmt.GetText(2), stmt.GetText(3), stmt.GetInt64(4) };
+}
+
+std::vector<Attachment> TaskRepository::ListAttachments(int taskId) {
+	auto stmt = Db.Prepare("SELECT id, task_id, filename, mime_type, size FROM attachments WHERE task_id = ? ORDER BY id;");
+	stmt.Bind(1, taskId);
+	std::vector<Attachment> list;
+	while (stmt.Step())
+		list.push_back(ReadAttachment(stmt));
+	return list;
+}
+
+Attachment TaskRepository::AddAttachment(int taskId, const std::string& filename, const std::string& mimeType, long long size) {
+	auto stmt = Db.Prepare("INSERT INTO attachments (task_id, filename, mime_type, size) VALUES (?, ?, ?, ?);");
+	stmt.Bind(1, taskId);
+	stmt.Bind(2, filename);
+	stmt.Bind(3, mimeType);
+	stmt.Bind(4, static_cast<int64_t>(size));
+	stmt.Step();
+	return { static_cast<int>(Db.LastInsertId()), taskId, filename, mimeType, size };
+}
+
+std::optional<Attachment> TaskRepository::GetAttachment(int taskId, int attachmentId) {
+	auto stmt = Db.Prepare("SELECT id, task_id, filename, mime_type, size FROM attachments WHERE id = ? AND task_id = ?;");
+	stmt.Bind(1, attachmentId);
+	stmt.Bind(2, taskId);
+	if (!stmt.Step())
+		return std::nullopt;
+	return ReadAttachment(stmt);
+}
+
+bool TaskRepository::RemoveAttachment(int taskId, int attachmentId) {
+	auto stmt = Db.Prepare("DELETE FROM attachments WHERE id = ? AND task_id = ?;");
+	stmt.Bind(1, attachmentId);
+	stmt.Bind(2, taskId);
 	stmt.Step();
 	return Db.Changes() > 0;
 }

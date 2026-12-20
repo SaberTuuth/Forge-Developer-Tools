@@ -1,4 +1,4 @@
-import { TaskPriority, TaskStatus, type BoardColumn, type Project, type Task, type User } from './types'
+import { TaskPriority, TaskStatus, type Attachment, type BoardColumn, type ChecklistItem, type Project, type Task, type User } from './types'
 
 // Thin wrapper over fetch for the C++ Server's HTTP API (Applications/Server/HttpApi.cpp).
 // In dev, Vite proxies /api to the server (see vite.config.ts), so there's no CORS to deal with.
@@ -122,6 +122,40 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ title, description, status, priority }),
     }),
+
+  getChecklist: (projectId: number, taskId: number) =>
+    request<ChecklistItem[]>(`/projects/${projectId}/tasks/${taskId}/checklist`),
+  addChecklistItem: (projectId: number, taskId: number, text: string) =>
+    request<ChecklistItem>(`/projects/${projectId}/tasks/${taskId}/checklist`, { method: 'POST', body: JSON.stringify({ text }) }),
+  updateChecklistItem: (projectId: number, taskId: number, itemId: number, updates: { text?: string; done?: boolean }) =>
+    request<ChecklistItem>(`/projects/${projectId}/tasks/${taskId}/checklist/${itemId}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+  deleteChecklistItem: (projectId: number, taskId: number, itemId: number) =>
+    request<void>(`/projects/${projectId}/tasks/${taskId}/checklist/${itemId}`, { method: 'DELETE' }),
+
+  getAttachments: (projectId: number, taskId: number) =>
+    request<Attachment[]>(`/projects/${projectId}/tasks/${taskId}/attachments`),
+  // The file itself is the request body; its name goes in the query string.
+  uploadAttachment: (projectId: number, taskId: number, file: File) =>
+    request<Attachment>(`/projects/${projectId}/tasks/${taskId}/attachments?name=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    }),
+  // Plain <a>/<img> can't send the login token, so the file is fetched here and shown via a blob URL.
+  downloadAttachment: async (projectId: number, taskId: number, attachmentId: number): Promise<Blob> => {
+    let response: Response
+    try {
+      response = await fetch(`/api/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+    } catch {
+      throw new ApiError(NETWORK_ERROR, 'Cannot reach the server. Is it running?')
+    }
+    if (!response.ok) throw new ApiError(response.status, (await response.text()) || response.statusText)
+    return response.blob()
+  },
+  deleteAttachment: (projectId: number, taskId: number, attachmentId: number) =>
+    request<void>(`/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`, { method: 'DELETE' }),
 
   // Planned endpoint; the server doesn't implement this yet.
   getMyTasks: () => request<Task[]>('/tasks/mine'),

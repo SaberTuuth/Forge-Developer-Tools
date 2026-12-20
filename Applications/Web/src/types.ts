@@ -50,4 +50,20 @@ export interface Task {
   assigneeId: number | null
   status: number // key of the board column the task is in
   priority: TaskPriority
+  dueDate: string | null // "YYYY-MM-DD"
+}
+
+export interface ChecklistItem {
+  id: number
+  taskId: number
+  text: string
+  done: boolean
+}
+
+export interface Attachment {
+  id: number
+  taskId: number
+  filename: string
+  mimeType: string
+  size: number // bytes
 }

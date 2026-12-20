@@ -262,3 +262,10 @@
 .add-task-cancel:hover {
   background: var(--border, #dcdde1);
 }
+
+.task-due {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #4b5563;
+}

@@ -2,6 +2,8 @@
 
 #include <chrono>
 #include <climits>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -64,8 +66,51 @@ namespace
             { "assigneeId", assignee ? json(*assignee) : json(nullptr) },
             { "status", static_cast<int>(task.GetStatus()) },
             { "priority", static_cast<int>(task.GetPriority()) },
+            { "dueDate", task.GetDueDate() ? json(*task.GetDueDate()) : json(nullptr) },
         };
     }
+
+    // Shapes must match `ChecklistItem` and `Attachment` in Applications/Web/src/types.ts.
+    json ToJson(const ChecklistItem& item)
+    {
+        return { { "id", item.id }, { "taskId", item.taskId }, { "text", item.text }, { "done", item.done } };
+    }
+
+    json ToJson(const Attachment& a)
+    {
+        return { { "id", a.id }, { "taskId", a.taskId }, { "filename", a.filename }, { "mimeType", a.mimeType }, { "size", a.size } };
+    }
+
+    std::string Trim(const std::string& text); // defined below
+
+    // Accepts "YYYY-MM-DD" with a plausible month and day.
+    bool IsValidDate(const std::string& text)
+    {
+        if (text.size() != 10 || text[4] != '-' || text[7] != '-') return false;
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (i != 4 && i != 7 && (text[i] < '0' || text[i] > '9')) return false;
+        }
+        const int month = std::stoi(text.substr(5, 2));
+        const int day = std::stoi(text.substr(8, 2));
+        return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+    }
+
+    // Keeps just the file name (no directories), drops control characters, caps the length.
+    std::string SanitizeFilename(const std::string& raw)
+    {
+        std::string name = raw.substr(raw.find_last_of("/\\") == std::string::npos ? 0 : raw.find_last_of("/\\") + 1);
+        std::string clean;
+        for (unsigned char c : name)
+        {
+            if (c >= 32 && c != 127) clean.push_back(static_cast<char>(c));
+        }
+        clean = Trim(clean);
+        if (clean.size() > 255) clean.resize(255);
+        return clean.empty() ? "file" : clean;
+    }
+
+    constexpr size_t MaxAttachmentBytes = 10 * 1024 * 1024;
 
     // Shape must match `BoardColumn` in Applications/Web/src/types.ts.
     json ToJson(const BoardColumn& column)
@@ -160,6 +205,12 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
         std::unordered_map<std::string, int> sessions;
 
         httplib::Server server;
+        server.set_payload_max_length(MaxAttachmentBytes + 1024 * 1024); // uploads are sent as the raw request body
+
+        // Uploaded files live next to the database, one file per attachment named by its id.
+        const std::filesystem::path attachmentDir = std::filesystem::path(dbPath).parent_path() / "attachments";
+        std::filesystem::create_directories(attachmentDir);
+        auto attachmentPath = [&](int id) { return attachmentDir / std::to_string(id); };
 
         // One worker thread: the Database connection, UserManager cache and sessions map
         // above are only ever touched from that thread, so no locking is needed.
@@ -614,8 +665,28 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
                 return;
             }
 
+            // "dueDate": "YYYY-MM-DD" sets it, null clears it, omitted keeps it.
+            std::optional<std::string> dueDate = existing->GetDueDate();
+            if (body.contains("dueDate"))
+            {
+                const auto& value = body["dueDate"];
+                if (value.is_null())
+                {
+                    dueDate = std::nullopt;
+                }
+                else if (value.is_string() && IsValidDate(value.get<std::string>()))
+                {
+                    dueDate = value.get<std::string>();
+                }
+                else
+                {
+                    SendError(res, 400, "Due date must be a date like 2026-12-31, or null.");
+                    return;
+                }
+            }
+
             Task updated(existing->GetId(), projectId, title, description, existing->GetCreatorId(),
-                existing->GetAssigneeId(), static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority));
+                existing->GetAssigneeId(), static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority), dueDate);
             try
             {
                 tasks.UpdateTask(updated);
@@ -638,6 +709,11 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
 
             try
             {
+                for (const auto& attachment : tasks.ListAttachments(existing->GetId()))
+                {
+                    std::error_code ignored;
+                    std::filesystem::remove(attachmentPath(attachment.id), ignored);
+                }
                 tasks.RemoveTask(existing->GetId());
             }
             catch (const DatabaseError& e)
@@ -646,6 +722,211 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
                 SendError(res, 500, "Could not delete the task.");
                 return;
             }
+            res.status = 204;
+        });
+
+        // ---- Checklist ----
+
+        server.Get(R"(/api/projects/(\d+)/tasks/(\d+)/checklist)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            json list = json::array();
+            for (const auto& item : tasks.ListChecklist(task->GetId())) list.push_back(ToJson(item));
+            SendJson(res, 200, list);
+        });
+
+        // Body: { "text": string }
+        server.Post(R"(/api/projects/(\d+)/tasks/(\d+)/checklist)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+            const std::string text = Trim(GetString(body, "text"));
+            if (text.empty())
+            {
+                SendError(res, 400, "Checklist item text is required.");
+                return;
+            }
+            if (text.size() > MaxTaskTitleLength)
+            {
+                SendError(res, 400, "Checklist item must be at most 200 characters.");
+                return;
+            }
+            SendJson(res, 201, ToJson(tasks.AddChecklistItem(task->GetId(), text)));
+        });
+
+        // Body: { "text"?: string, "done"?: boolean }; omitted fields are kept.
+        server.Patch(R"(/api/projects/(\d+)/tasks/(\d+)/checklist/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            int itemId = 0;
+            try { itemId = std::stoi(req.matches[3].str()); }
+            catch (const std::exception&) { SendError(res, 400, "Invalid item id."); return; }
+
+            std::optional<ChecklistItem> current;
+            for (const auto& item : tasks.ListChecklist(task->GetId()))
+            {
+                if (item.id == itemId) current = item;
+            }
+            if (!current)
+            {
+                SendError(res, 404, "Checklist item not found.");
+                return;
+            }
+
+            std::string text = current->text;
+            if (body.contains("text"))
+            {
+                text = Trim(GetString(body, "text"));
+                if (text.empty() || text.size() > MaxTaskTitleLength)
+                {
+                    SendError(res, 400, "Checklist item text must be 1 to 200 characters.");
+                    return;
+                }
+            }
+            bool done = current->done;
+            if (body.contains("done"))
+            {
+                if (!body["done"].is_boolean())
+                {
+                    SendError(res, 400, "\"done\" must be true or false.");
+                    return;
+                }
+                done = body["done"].get<bool>();
+            }
+            tasks.UpdateChecklistItem(task->GetId(), itemId, text, done);
+            SendJson(res, 200, ToJson(ChecklistItem{ itemId, task->GetId(), text, done }));
+        });
+
+        server.Delete(R"(/api/projects/(\d+)/tasks/(\d+)/checklist/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            int itemId = 0;
+            try { itemId = std::stoi(req.matches[3].str()); }
+            catch (const std::exception&) { SendError(res, 400, "Invalid item id."); return; }
+
+            if (!tasks.RemoveChecklistItem(task->GetId(), itemId))
+            {
+                SendError(res, 404, "Checklist item not found.");
+                return;
+            }
+            res.status = 204;
+        });
+
+        // ---- Attachments ----
+
+        server.Get(R"(/api/projects/(\d+)/tasks/(\d+)/attachments)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            json list = json::array();
+            for (const auto& a : tasks.ListAttachments(task->GetId())) list.push_back(ToJson(a));
+            SendJson(res, 200, list);
+        });
+
+        // The request body is the raw file; the name goes in the query string (?name=photo.png)
+        // and the type in Content-Type. Limited to 10 MB.
+        server.Post(R"(/api/projects/(\d+)/tasks/(\d+)/attachments)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            if (req.body.empty())
+            {
+                SendError(res, 400, "The file is empty.");
+                return;
+            }
+            if (req.body.size() > MaxAttachmentBytes)
+            {
+                SendError(res, 400, "Files must be 10 MB or smaller.");
+                return;
+            }
+
+            const std::string filename = SanitizeFilename(req.get_param_value("name"));
+            std::string mimeType = req.get_header_value("Content-Type");
+            if (mimeType.empty()) mimeType = "application/octet-stream";
+
+            try
+            {
+                const Attachment attachment = tasks.AddAttachment(task->GetId(), filename, mimeType, static_cast<long long>(req.body.size()));
+                std::ofstream file(attachmentPath(attachment.id), std::ios::binary);
+                file.write(req.body.data(), static_cast<std::streamsize>(req.body.size()));
+                file.close();
+                if (!file)
+                {
+                    tasks.RemoveAttachment(task->GetId(), attachment.id);
+                    SendError(res, 500, "Could not store the file.");
+                    return;
+                }
+                SendJson(res, 201, ToJson(attachment));
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Add attachment failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not save the attachment.");
+            }
+        });
+
+        // Sends the file back. The web app fetches it with its token and shows it via a blob URL.
+        server.Get(R"(/api/projects/(\d+)/tasks/(\d+)/attachments/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            int attachmentId = 0;
+            try { attachmentId = std::stoi(req.matches[3].str()); }
+            catch (const std::exception&) { SendError(res, 400, "Invalid attachment id."); return; }
+
+            auto attachment = tasks.GetAttachment(task->GetId(), attachmentId);
+            std::ifstream file;
+            if (attachment) file.open(attachmentPath(attachment->id), std::ios::binary);
+            if (!attachment || !file)
+            {
+                SendError(res, 404, "Attachment not found.");
+                return;
+            }
+            std::string bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            res.status = 200;
+            res.set_header("X-Content-Type-Options", "nosniff");
+            res.set_content(bytes, attachment->mimeType);
+        });
+
+        server.Delete(R"(/api/projects/(\d+)/tasks/(\d+)/attachments/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+            auto task = findProjectTask(req, res, projectId);
+            if (!task) return;
+
+            int attachmentId = 0;
+            try { attachmentId = std::stoi(req.matches[3].str()); }
+            catch (const std::exception&) { SendError(res, 400, "Invalid attachment id."); return; }
+
+            if (!tasks.RemoveAttachment(task->GetId(), attachmentId))
+            {
+                SendError(res, 404, "Attachment not found.");
+                return;
+            }
+            std::error_code ignored;
+            std::filesystem::remove(attachmentPath(attachmentId), ignored);
             res.status = 204;
         });
 

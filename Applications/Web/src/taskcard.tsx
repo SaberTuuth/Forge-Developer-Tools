@@ -21,6 +21,7 @@ function TaskCard({ task, onSelect }: TaskCardProps) {
             </span>
             <h4>{task.title}</h4>
             {task.description && <p>{task.description}</p>}
+            {task.dueDate && <span className="task-due">Due {task.dueDate}</span>}
         </div>
     )
 }

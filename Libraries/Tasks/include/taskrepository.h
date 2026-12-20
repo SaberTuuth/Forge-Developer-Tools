@@ -12,6 +12,22 @@ struct BoardColumn {
 	std::string title;
 };
 
+struct ChecklistItem {
+	int id;
+	int taskId;
+	std::string text;
+	bool done;
+};
+
+// Metadata of an uploaded file; the bytes are stored on disk by the caller, named by `id`.
+struct Attachment {
+	int id;
+	int taskId;
+	std::string filename;
+	std::string mimeType;
+	long long size;
+};
+
 class TaskRepository {
 
 public:
@@ -36,6 +52,18 @@ public:
 	BoardColumn CreateColumn(int projectId, const std::string& title);
 	// Returns false if the project has no column with that key.
 	bool RenameColumn(int projectId, int key, const std::string& title);
+
+	// Checklist items of a task, in the order they were added. Item calls return false if the
+	// task has no item with that id.
+	std::vector<ChecklistItem> ListChecklist(int taskId);
+	ChecklistItem AddChecklistItem(int taskId, const std::string& text);
+	bool UpdateChecklistItem(int taskId, int itemId, const std::string& text, bool done);
+	bool RemoveChecklistItem(int taskId, int itemId);
+
+	std::vector<Attachment> ListAttachments(int taskId);
+	Attachment AddAttachment(int taskId, const std::string& filename, const std::string& mimeType, long long size);
+	std::optional<Attachment> GetAttachment(int taskId, int attachmentId);
+	bool RemoveAttachment(int taskId, int attachmentId);
 
 private:
 	Database& Db;

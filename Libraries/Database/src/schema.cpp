@@ -2,7 +2,7 @@
 #include "schema.h"
 
 // Bump this and add a migration step below whenever the schema changes.
-static constexpr int SchemaVersion = 2;
+static constexpr int SchemaVersion = 3;
 
 static int GetUserVersion(Database& db) {
 	auto stmt = db.Prepare("PRAGMA user_version;");
@@ -12,6 +12,7 @@ static int GetUserVersion(Database& db) {
 
 static void MigrateToV1(Database& db);
 static void MigrateToV2(Database& db);
+static void MigrateToV3(Database& db);
 
 void InitializeSchema(Database& db) {
 
@@ -23,6 +24,8 @@ void InitializeSchema(Database& db) {
 		MigrateToV1(db);
 	if (version < 2)
 		MigrateToV2(db);
+	if (version < 3)
+		MigrateToV3(db);
 }
 
 static void MigrateToV1(Database& db) {
@@ -93,6 +96,37 @@ static void MigrateToV2(Database& db) {
 		);
 
 		PRAGMA user_version = 2;
+
+		COMMIT;
+		)");
+}
+
+// Task due dates, checklists and attachments. Due dates are "YYYY-MM-DD" text (NULL = none).
+// Attachment files live on disk (named by attachment id); this table only holds their metadata.
+static void MigrateToV3(Database& db) {
+	db.Execute(R"(
+		BEGIN;
+
+		ALTER TABLE tasks ADD COLUMN due_date TEXT;
+
+		CREATE TABLE IF NOT EXISTS checklist_items(
+			id INTEGER PRIMARY KEY,
+			task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+			text TEXT NOT NULL,
+			done INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE INDEX IF NOT EXISTS idx_checklist_task ON checklist_items(task_id);
+
+		CREATE TABLE IF NOT EXISTS attachments(
+			id INTEGER PRIMARY KEY,
+			task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+			filename TEXT NOT NULL,
+			mime_type TEXT NOT NULL,
+			size INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_attachments_task ON attachments(task_id);
+
+		PRAGMA user_version = 3;
 
 		COMMIT;
 		)");

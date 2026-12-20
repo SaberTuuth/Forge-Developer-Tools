@@ -1,8 +1,9 @@
 
 #include "task.h"
+#include <utility>
 
-Task::Task(int id, int projectId, const std::string& title, const std::string& description, int creatorId, std::optional<int> assigneeId, TaskStatus status, TaskPriority priority)
-	: id(id), projectId(projectId), title(title), description(description), creatorId(creatorId), assigneeId(assigneeId), status(status), priority(priority) {
+Task::Task(int id, int projectId, const std::string& title, const std::string& description, int creatorId, std::optional<int> assigneeId, TaskStatus status, TaskPriority priority, std::optional<std::string> dueDate)
+	: id(id), projectId(projectId), title(title), description(description), creatorId(creatorId), assigneeId(assigneeId), status(status), priority(priority), dueDate(std::move(dueDate)) {
 }
 
 int Task::GetId() const {
@@ -35,5 +36,9 @@ TaskStatus Task::GetStatus() const {
 
 TaskPriority Task::GetPriority() const {
 	return priority;
+}
+
+const std::optional<std::string>& Task::GetDueDate() const {
+	return dueDate;
 }
 
