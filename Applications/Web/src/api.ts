@@ -18,22 +18,24 @@ export interface AuthResponse {
 
 const TOKEN_KEY = 'forge.token'
 
-// Session token from login/register, kept in localStorage so a page reload stays logged in.
+// Session token from login/register. "Remember Me" keeps it in localStorage (survives closing the
+// browser); otherwise it goes in sessionStorage (survives a page reload only).
 let token: string | null = readStoredToken()
 
 function readStoredToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
   } catch {
     return null
   }
 }
 
-function setToken(value: string | null) {
+function setToken(value: string | null, remember = true) {
   token = value
   try {
-    if (value) localStorage.setItem(TOKEN_KEY, value)
-    else localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+    if (value) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, value)
   } catch {
     // Storage unavailable (private mode etc.): the session just won't survive a reload.
   }
@@ -76,9 +78,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
-async function authenticate(path: string, body: object): Promise<User> {
+async function authenticate(path: string, body: object, remember = true): Promise<User> {
   const result = await request<AuthResponse>(path, { method: 'POST', body: JSON.stringify(body) })
-  setToken(result.token)
+  setToken(result.token, remember)
   return result.user
 }
 
@@ -87,7 +89,8 @@ export const api = {
 
   register: (username: string, email: string, password: string) =>
     authenticate('/auth/register', { username, email, password }),
-  login: (username: string, password: string) => authenticate('/auth/login', { username, password }),
+  login: (username: string, password: string, remember: boolean) =>
+    authenticate('/auth/login', { username, password }, remember),
   me: () => request<User>('/auth/me'),
   logout: async () => {
     try {

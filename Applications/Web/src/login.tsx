@@ -1,10 +1,44 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError } from "./api";
 import type { User } from "./types";
+import "./login.css";
 
 interface LoginPageProps {
   onLoggedIn: (user: User) => void;
 }
+
+// Line icons; they take their color from the surrounding CSS.
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      className="login-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const userIcon = <Icon><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></Icon>;
+const mailIcon = <Icon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></Icon>;
+const lockIcon = <Icon><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></Icon>;
+const eyeIcon = <Icon><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></Icon>;
+const eyeOffIcon = <Icon><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /><path d="M4 4l16 16" /></Icon>;
+
+const features = [
+  { icon: <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7Z" /></Icon>, lines: ["Track Build Jobs", "in Real-Time"] },
+  { icon: <Icon><path d="M5 21v-7M12 21V9M19 21V3" /></Icon>, lines: ["Monitor Performance", "with Powerful Dashboards"] },
+  {
+    icon: <Icon><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></Icon>,
+    lines: ["Collaborate with", "Your Team"],
+  },
+];
 
 function LoginPage({ onLoggedIn }: LoginPageProps) {
 
@@ -12,8 +46,15 @@ function LoginPage({ onLoggedIn }: LoginPageProps) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  function switchMode(login: boolean) {
+    setIsLogin(login);
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,7 +63,7 @@ function LoginPage({ onLoggedIn }: LoginPageProps) {
 
     try {
       const user = isLogin
-        ? await api.login(username, password)
+        ? await api.login(username, password, remember)
         : await api.register(username, email, password);
       onLoggedIn(user);
     } catch (err) {
@@ -37,79 +78,112 @@ function LoginPage({ onLoggedIn }: LoginPageProps) {
   }
 
   return (
-    <div>
-      <h1>{isLogin ? "Log In" : "Sign Up"}</h1>
+    <main className="login-page">
+      <div className="login-card">
+        <section className="login-brand">
+          <img src="/forge-mark.svg" alt="" className="login-logo" />
+          <p className="login-wordmark">Forge</p>
+          <p className="login-tagline">Build. Manage. Deploy.</p>
+          <p className="login-description">
+            Your all-in-one developer platform for managing builds, jobs, and projects.
+          </p>
+          <ul className="login-features">
+            {features.map((feature) => (
+              <li key={feature.lines[0]}>
+                {feature.icon}
+                <span>{feature.lines[0]}<br />{feature.lines[1]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="username">Username:</label>
-          <input
-            id="username"
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            required
-          />
-        </div>
+        <section className="login-panel">
+          <div className="login-tabs">
+            <button type="button" aria-pressed={isLogin} onClick={() => switchMode(true)}>Log In</button>
+            <button type="button" aria-pressed={!isLogin} onClick={() => switchMode(false)}>Sign Up</button>
+          </div>
 
-        <br />
+          <h1 className="login-title">{isLogin ? "Welcome Back" : "Create Your Account"}</h1>
+          <p className="login-subtitle">{isLogin ? "Sign in to continue to Forge" : "Sign up to get started with Forge"}</p>
 
-        {!isLogin && (
-          <>
-            <div>
-              <label htmlFor="email">Email:</label>
+          <form onSubmit={handleSubmit} className="login-form">
+            <label htmlFor="username">Username</label>
+            <div className="login-input">
+              {userIcon}
               <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                id="username"
+                type="text"
+                autoComplete="username"
+                placeholder="Enter your username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
                 required
               />
             </div>
 
-            <br />
-          </>
-        )}
+            {!isLogin && (
+              <>
+                <label htmlFor="email">Email Address</label>
+                <div className="login-input">
+                  {mailIcon}
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+                </div>
+              </>
+            )}
 
-        <div>
-          <label htmlFor="password">Password:</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete={isLogin ? "current-password" : "new-password"}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </div>
+            <label htmlFor="password">Password</label>
+            <div className="login-input">
+              {lockIcon}
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="login-reveal"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? eyeIcon : eyeOffIcon}
+              </button>
+            </div>
 
-        <br />
+            {isLogin && (
+              <label className="login-remember">
+                <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+                Remember Me
+              </label>
+            )}
 
-        {error && <p role="alert" style={{ color: "crimson" }}>{error}</p>}
+            {error && <p role="alert" className="login-error">{error}</p>}
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Please wait…" : isLogin ? "Log In" : "Create Account"}
-        </button>
-      </form>
+            <button type="submit" className="login-submit" disabled={submitting}>
+              {submitting ? "Please wait…" : isLogin ? "Log In" : "Create Account"}
+            </button>
+          </form>
 
-      <p>
-        {isLogin
-          ? "Don't have an account?"
-          : "Already have an account?"}{" "}
-
-        <button
-          type="button"
-          onClick={() => {
-            setIsLogin(!isLogin);
-            setError(null);
-          }}
-        >
-          {isLogin ? "Sign Up" : "Log In"}
-        </button>
-      </p>
-    </div>
+          <p className="login-switch">
+            {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
+            <button type="button" onClick={() => switchMode(!isLogin)}>
+              {isLogin ? "Sign Up" : "Log In"}
+            </button>
+          </p>
+        </section>
+      </div>
+    </main>
   );
 }
 

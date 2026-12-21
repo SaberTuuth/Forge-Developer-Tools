@@ -68,7 +68,7 @@ function Dashboard({ user, onLogout }: DashboardProps) {
     const selected = projects.find((p) => p.id === selectedId) ?? null;
 
     return (
-        <div className="dasboard">            
+        <div className="dashboard">            
         <Forgeheader user={user} onLogout={onLogout}></Forgeheader>
         <div className="app-layout">
             <Sidebar

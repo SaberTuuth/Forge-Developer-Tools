@@ -49,13 +49,14 @@ static void MigrateToV1(Database& db) {
 
 		CREATE TABLE projects(
 			id INTEGER PRIMARY KEY,
-			name TEXT NOT NULL UNIQUE,
+			name TEXT NOT NULL,
 			description TEXT NOT NULL DEFAULT '',
 			owner_id INTEGER NOT NULL REFERENCES users(id)
 		);
 
 		CREATE TABLE project_members(
 			project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+			project_name TEXT NOT NULL REFERENCES projects(name) ON DELETE CASCADE
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			PRIMARY KEY(project_id, user_id)
 		);
