@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import Sidebar from "./sidebar";
 import TaskPage from "./taskpage";
-import type { User, Project, Task } from "./types";
+import type { User, Project } from "./types";
 import Forgeheader from "./forgeheader";
 import ProjectOptionsDialog from "./projectoptionsdialog";
 
 interface DashboardProps {
     user: User
-    tasks: Task; // all tasks across all projects, for the "My Tasks" view
+    onLogout: () => void
 }
 
 // Owns which project is selected, so the sidebar (which changes it) and the
 // task board (which shows its tasks) stay in sync. Projects come from GET /api/projects.
-function Dashboard({ user }: DashboardProps) {
+function Dashboard({ user, onLogout }: DashboardProps) {
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -69,7 +69,7 @@ function Dashboard({ user }: DashboardProps) {
 
     return (
         <div className="dasboard">            
-        <Forgeheader user={user}></Forgeheader>
+        <Forgeheader user={user} onLogout={onLogout}></Forgeheader>
         <div className="app-layout">
             <Sidebar
                 projects={projects}
