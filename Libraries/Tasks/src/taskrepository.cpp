@@ -172,6 +172,28 @@ bool TaskRepository::RenameColumn(int projectId, int key, const std::string& tit
 	return Db.Changes() > 0;
 }
 
+bool TaskRepository::RemoveColumn(int projectId, int key) {
+	Db.Execute("BEGIN;");
+	try {
+		auto tasksStmt = Db.Prepare("DELETE FROM tasks WHERE project_id = ? AND status = ?;");
+		tasksStmt.Bind(1, projectId);
+		tasksStmt.Bind(2, key);
+		tasksStmt.Step();
+
+		auto stmt = Db.Prepare("DELETE FROM board_columns WHERE project_id = ? AND key = ?;");
+		stmt.Bind(1, projectId);
+		stmt.Bind(2, key);
+		stmt.Step();
+		const bool removed = Db.Changes() > 0;
+		Db.Execute("COMMIT;");
+		return removed;
+	}
+	catch (...) {
+		Db.Execute("ROLLBACK;");
+		throw;
+	}
+}
+
 std::vector<ChecklistItem> TaskRepository::ListChecklist(int taskId) {
 	auto stmt = Db.Prepare("SELECT id, task_id, text, done FROM checklist_items WHERE task_id = ? ORDER BY id;");
 	stmt.Bind(1, taskId);

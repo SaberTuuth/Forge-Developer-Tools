@@ -157,6 +157,25 @@ function TaskPage({ project }: TaskPageProps) {
         }
     }
 
+    // Removes the column and the tasks in it (the server does the same). Asks first if it has tasks.
+    async function deleteColumn(key: number) {
+        if (projectId === null) return
+        const count = tasks.filter((t) => t.status === key).length
+        const title = columns.find((c) => c.key === key)?.title ?? 'this column'
+        const message = count > 0
+            ? `Delete "${title}" and its ${count} task${count === 1 ? '' : 's'}? This cannot be undone.`
+            : `Delete the column "${title}"?`
+        if (!window.confirm(message)) return
+        setError(null)
+        try {
+            await api.deleteColumn(projectId, key)
+            setColumns((current) => current.filter((c) => c.key !== key))
+            setTasks((current) => current.filter((t) => t.status !== key))
+        } catch (err) {
+            setError(describeError(err, 'Could not delete the column. Please try again.'))
+        }
+    }
+
     async function saveTask(task: Task) {
         setError(null)
         try {
@@ -213,6 +232,7 @@ function TaskPage({ project }: TaskPageProps) {
                         onDropTask={moveTask}
                         onAddTask={addTask}
                         onRename={renameColumn}
+                        onDelete={columns.length > 1 ? deleteColumn : undefined}
                         onSelectTask={selectTask}
                     />
                 ))}

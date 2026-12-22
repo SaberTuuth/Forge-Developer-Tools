@@ -12,12 +12,13 @@ interface TaskColumnProps {
     onDropTask: (taskId: number, status: number) => void
     onAddTask: (status: number, title: string) => void
     onRename: (status: number, title: string) => void
+    onDelete?: (status: number) => void // omitted when this is the board's only column
     onSelectTask: (task: Task) => void
 }
 
 // A board column (list). Cards can be dropped onto it to change their status, and its title
 // can be clicked to rename it.
-function TaskColumn({ title, status, tasks, members, onDropTask, onAddTask, onRename, onSelectTask }: TaskColumnProps) {
+function TaskColumn({ title, status, tasks, members, onDropTask, onAddTask, onRename, onDelete, onSelectTask }: TaskColumnProps) {
     const [dragOver, setDragOver] = useState(false)
 
     function handleDragOver(e: React.DragEvent<HTMLElement>) {
@@ -48,6 +49,17 @@ function TaskColumn({ title, status, tasks, members, onDropTask, onAddTask, onRe
             <header className="task-column-header">
                 <EditableTitle value={title} maxLength={100} onSave={(t) => onRename(status, t)} />
                 <span className="task-count">{tasks.length}</span>
+                {onDelete && (
+                    <button
+                        type="button"
+                        className="column-delete"
+                        aria-label={`Delete column ${title}`}
+                        title="Delete column"
+                        onClick={() => onDelete(status)}
+                    >
+                        ✕
+                    </button>
+                )}
             </header>
 
             <div className="task-list">

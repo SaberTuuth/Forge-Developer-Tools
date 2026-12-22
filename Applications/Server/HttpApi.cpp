@@ -604,6 +604,44 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
             SendJson(res, 200, ToJson(BoardColumn{ key, title }));
         });
 
+        // Deletes a column together with the tasks in it. A board always keeps at least one column.
+        server.Delete(R"(/api/projects/(\d+)/columns/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            int key = 0;
+            try
+            {
+                key = std::stoi(req.matches[2].str());
+            }
+            catch (const std::exception&)
+            {
+                SendError(res, 400, "Invalid column id.");
+                return;
+            }
+
+            try
+            {
+                if (tasks.ListColumns(projectId).size() <= 1)
+                {
+                    SendError(res, 400, "A board needs at least one column.");
+                    return;
+                }
+                if (!tasks.RemoveColumn(projectId, key))
+                {
+                    SendError(res, 404, "Column not found.");
+                    return;
+                }
+            }
+            catch (const DatabaseError& e)
+            {
+                std::cerr << "Delete column failed: " << e.what() << "\n";
+                SendError(res, 500, "Could not delete the column.");
+                return;
+            }
+            res.status = 204;
+        });
+
         // Tasks of one project, ordered by id.
         server.Get(R"(/api/projects/(\d+)/tasks)", [&](const httplib::Request& req, httplib::Response& res) {
             int projectId = 0;

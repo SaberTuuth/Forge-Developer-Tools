@@ -52,6 +52,8 @@ public:
 	BoardColumn CreateColumn(int projectId, const std::string& title);
 	// Returns false if the project has no column with that key.
 	bool RenameColumn(int projectId, int key, const std::string& title);
+	// Deletes the column and every task in it. Returns false if there is no such column.
+	bool RemoveColumn(int projectId, int key);
 
 	// Checklist items of a task, in the order they were added. Item calls return false if the
 	// task has no item with that id.

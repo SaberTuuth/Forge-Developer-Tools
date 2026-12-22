@@ -119,7 +119,10 @@ export const api = {
   renameColumn: (projectId: number, key: number, title: string) =>
     request<BoardColumn>(`/projects/${projectId}/columns/${key}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
 
-  getProjectTasks: (projectId: number) => request<Task[]>(`/projects/${projectId}/tasks`),
+  deleteColumn: (projectId: number, key: number) =>
+    request<void>(`/projects/${projectId}/columns/${key}`, { method: 'DELETE' }),
+
+  getProjectTasks:(projectId: number) => request<Task[]>(`/projects/${projectId}/tasks`),
   createTask: (
     projectId: number,
     title: string,

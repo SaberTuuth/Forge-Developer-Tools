@@ -68,6 +68,15 @@ function ProjectOptionsDialog({ project, user, onClose, onSave, onDelete, onMemb
                     />
                 </label>
 
+                    {project && (
+                        <ProjectMembers
+                            project={project}
+                            currentUser={user}
+                            onMembersChange={onMembersChange}
+                            onLeft={onLeft}
+                        />
+                    )}
+                    
                 <div className="project-dialog-actions">
                     <button type="button" onClick={onClose}>Cancel</button>
                     <button type="submit" className="primary">Save</button>
@@ -75,14 +84,6 @@ function ProjectOptionsDialog({ project, user, onClose, onSave, onDelete, onMemb
                 </div>
             </form>
 
-            {project && (
-                <ProjectMembers
-                    project={project}
-                    currentUser={user}
-                    onMembersChange={onMembersChange}
-                    onLeft={onLeft}
-                />
-            )}
         </dialog>
     );
 }
