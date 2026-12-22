@@ -129,13 +129,32 @@ void ProjectRepository::AddMember(int projectId, int userId)
 
 void ProjectRepository::RemoveMember(int projectId, int userId)
 {
-	auto stmt = Db.Prepare(R"(
-		DELETE FROM project_members
-		WHERE project_id = ? AND user_id = ?;
-	)");
-	stmt.Bind(1, projectId);
-	stmt.Bind(2, userId);
-	stmt.Step();
+	// membership removal and unassigning their tasks happen together, or not at all
+	Db.Execute("BEGIN;");
+	try
+	{
+		auto unassign = Db.Prepare(R"(
+			UPDATE tasks SET assignee_id = NULL
+			WHERE project_id = ? AND assignee_id = ?;
+		)");
+		unassign.Bind(1, projectId);
+		unassign.Bind(2, userId);
+		unassign.Step();
+
+		auto stmt = Db.Prepare(R"(
+			DELETE FROM project_members
+			WHERE project_id = ? AND user_id = ?;
+		)");
+		stmt.Bind(1, projectId);
+		stmt.Bind(2, userId);
+		stmt.Step();
+		Db.Execute("COMMIT;");
+	}
+	catch (...)
+	{
+		Db.Execute("ROLLBACK;");
+		throw;
+	}
 }
 
 // Builds a Project from the current row (column order: id, name, description, owner_id)

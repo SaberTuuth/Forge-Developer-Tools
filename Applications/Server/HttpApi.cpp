@@ -1,6 +1,7 @@
 #include "HttpApi.h"
 
 #include <chrono>
+#include <algorithm>
 #include <climits>
 #include <filesystem>
 #include <fstream>
@@ -8,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -426,6 +428,90 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
             res.status = 204;
         });
 
+        // ---- Members ----
+
+        // Everyone on the project (owner included), ordered by id.
+        server.Get(R"(/api/projects/(\d+)/members)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            if (!requireProjectMember(req, res, projectId)) return;
+
+            const auto& memberIds = projects.GetProject(projectId)->getMemberIds();
+            std::vector<int> ids(memberIds.begin(), memberIds.end());
+            std::sort(ids.begin(), ids.end());
+            json list = json::array();
+            for (int id : ids)
+            {
+                if (auto member = users.GetUser(id)) list.push_back(ToJson(*member));
+            }
+            SendJson(res, 200, list);
+        });
+
+        // Body: { "username": string }. Owner only; returns the added user.
+        server.Post(R"(/api/projects/(\d+)/members)", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            auto user = requireProjectMember(req, res, projectId);
+            if (!user) return;
+            auto project = projects.GetProject(projectId);
+            if (project->GetOwnerId() != user->GetId())
+            {
+                SendError(res, 403, "Only the project owner can add members.");
+                return;
+            }
+
+            json body;
+            if (!ParseBody(req, res, body)) return;
+            const std::string username = Trim(GetString(body, "username"));
+            if (username.empty())
+            {
+                SendError(res, 400, "Enter a username.");
+                return;
+            }
+            auto newMember = users.FindByUsername(username);
+            if (!newMember)
+            {
+                SendError(res, 404, "No user with that username.");
+                return;
+            }
+            if (project->hasMember(newMember->GetId()))
+            {
+                SendError(res, 409, "That user is already a member.");
+                return;
+            }
+            projects.AddMember(projectId, newMember->GetId(), user->GetId());
+            SendJson(res, 201, ToJson(*newMember));
+        });
+
+        // The owner can remove anyone but themselves; any member can remove themselves (leave).
+        // Tasks assigned to the removed member become unassigned.
+        server.Delete(R"(/api/projects/(\d+)/members/(\d+))", [&](const httplib::Request& req, httplib::Response& res) {
+            int projectId = 0;
+            auto user = requireProjectMember(req, res, projectId);
+            if (!user) return;
+
+            int targetId = 0;
+            try { targetId = std::stoi(req.matches[2].str()); }
+            catch (const std::exception&) { SendError(res, 400, "Invalid user id."); return; }
+
+            auto project = projects.GetProject(projectId);
+            if (targetId == project->GetOwnerId())
+            {
+                SendError(res, 400, "The project owner can't be removed.");
+                return;
+            }
+            if (!project->hasMember(targetId))
+            {
+                SendError(res, 404, "That user is not a member of this project.");
+                return;
+            }
+            if (user->GetId() != project->GetOwnerId() && user->GetId() != targetId)
+            {
+                SendError(res, 403, "Only the project owner can remove other members.");
+                return;
+            }
+            projects.RemoveMember(projectId, targetId, user->GetId());
+            res.status = 204;
+        });
+
         // Board columns of one project, left to right.
         server.Get(R"(/api/projects/(\d+)/columns)", [&](const httplib::Request& req, httplib::Response& res) {
             int projectId = 0;
@@ -685,8 +771,28 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
                 }
             }
 
+            // "assigneeId": a project member's id sets it, null clears it, omitted keeps it.
+            std::optional<int> assignee = existing->GetAssigneeId();
+            if (body.contains("assigneeId"))
+            {
+                const auto& value = body["assigneeId"];
+                if (value.is_null())
+                {
+                    assignee = std::nullopt;
+                }
+                else if (value.is_number_integer() && projects.GetProject(projectId)->hasMember(value.get<int>()))
+                {
+                    assignee = value.get<int>();
+                }
+                else
+                {
+                    SendError(res, 400, "Assignee must be a member of this project, or null.");
+                    return;
+                }
+            }
+
             Task updated(existing->GetId(), projectId, title, description, existing->GetCreatorId(),
-                existing->GetAssigneeId(), static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority), dueDate);
+                assignee, static_cast<TaskStatus>(status), static_cast<TaskPriority>(priority), dueDate);
             try
             {
                 tasks.UpdateTask(updated);

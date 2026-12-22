@@ -56,7 +56,7 @@ bool ProjectManager::RemoveProject(int projectId, int requesterId) {
 bool ProjectManager::AddMember(int projectId, int userId, int requesterId) {
 	std::lock_guard<std::mutex> lock(mtx);
 	auto project = Find(projectId);
-	if (!project || !project->hasMember(requesterId)) {
+	if (!project || project->GetOwnerId() != requesterId) {
 		return false;
 	}
 	m_Repo.AddMember(projectId, userId);
@@ -67,7 +67,9 @@ bool ProjectManager::AddMember(int projectId, int userId, int requesterId) {
 bool ProjectManager::RemoveMember(int projectId, int userId, int requesterId) {
 	std::lock_guard<std::mutex> lock(mtx);
 	auto project = Find(projectId);
-	if (!project || !project->hasMember(requesterId) || userId == project->GetOwnerId()) {
+	// The owner can remove anyone; a member can only remove themselves (leave). The owner can't be removed.
+	if (!project || userId == project->GetOwnerId() || !project->hasMember(userId)
+		|| (requesterId != project->GetOwnerId() && requesterId != userId)) {
 		return false;
 	}
 	m_Repo.RemoveMember(projectId, userId);

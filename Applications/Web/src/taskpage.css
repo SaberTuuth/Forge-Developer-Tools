@@ -274,3 +274,23 @@
   font-size: 12px;
   color: #4b5563;
 }
+
+/* Initial of the person a task is assigned to, bottom-right of the card. */
+.task-card {
+  position: relative;
+}
+
+.task-assignee {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--forge-orange, #F26B1D);
+  color: #16181D;
+  font-size: 12px;
+  font-weight: 600;
+}

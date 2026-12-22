@@ -107,6 +107,12 @@ export const api = {
     request<Project>(`/projects/${projectId}`, { method: 'PUT', body: JSON.stringify({ name, description }) }),
   deleteProject: (projectId: number) => request<void>(`/projects/${projectId}`, { method: 'DELETE' }),
 
+  getMembers: (projectId: number) => request<User[]>(`/projects/${projectId}/members`),
+  addMember: (projectId: number, username: string) =>
+    request<User>(`/projects/${projectId}/members`, { method: 'POST', body: JSON.stringify({ username }) }),
+  removeMember: (projectId: number, userId: number) =>
+    request<void>(`/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
+
   getColumns: (projectId: number) => request<BoardColumn[]>(`/projects/${projectId}/columns`),
   createColumn: (projectId: number, title: string) =>
     request<BoardColumn>(`/projects/${projectId}/columns`, { method: 'POST', body: JSON.stringify({ title }) }),

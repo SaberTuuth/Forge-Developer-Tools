@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import type { Project } from "./types";
+import ProjectMembers from "./projectmembers";
+import type { Project, User } from "./types";
 
 interface ProjectOptionsDialogProps {
     project: Project | null;   // null = closed
+    user: User;                // the logged-in user
     onClose: () => void;
     onSave: (id: number, name: string, description: string) => void;
     onDelete: () => void;
+    onMembersChange: (projectId: number, memberIds: number[]) => void;
+    onLeft: (projectId: number) => void;
 }
 
 // Modal form built on the native <dialog>: showModal() gives the backdrop,
 // Esc-to-close and focus trapping for free.
-function ProjectOptionsDialog({ project, onClose, onSave, onDelete }: ProjectOptionsDialogProps) {
+function ProjectOptionsDialog({ project, user, onClose, onSave, onDelete, onMembersChange, onLeft }: ProjectOptionsDialogProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
@@ -67,9 +71,18 @@ function ProjectOptionsDialog({ project, onClose, onSave, onDelete }: ProjectOpt
                 <div className="project-dialog-actions">
                     <button type="button" onClick={onClose}>Cancel</button>
                     <button type="submit" className="primary">Save</button>
-                    <button type="button" onClick={onDelete}>Delete</button>
+                    {project?.ownerId === user.id && <button type="button" onClick={onDelete}>Delete</button>}
                 </div>
             </form>
+
+            {project && (
+                <ProjectMembers
+                    project={project}
+                    currentUser={user}
+                    onMembersChange={onMembersChange}
+                    onLeft={onLeft}
+                />
+            )}
         </dialog>
     );
 }

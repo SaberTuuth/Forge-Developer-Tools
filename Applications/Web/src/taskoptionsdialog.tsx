@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api';
-import { TaskPriority, type Attachment, type ChecklistItem, type Task } from './types';
+import { TaskPriority, type Attachment, type ChecklistItem, type Task, type User } from './types';
 import './taskdialog.css';
 
 interface TaskOptionsDialogProps {
     task: Task | null;   // null = closed
+    members: User[];     // who the task can be assigned to
     onClose: () => void;
     onSave: (task: Task) => void;
     onDelete: (taskId: number) => void;
@@ -85,13 +86,14 @@ function AttachmentRow({ attachment, projectId, onRemove, onError }: {
     );
 }
 
-function TaskOptionsDialog({ task, onClose, onSave, onDelete }: TaskOptionsDialogProps) {
+function TaskOptionsDialog({ task, members, onClose, onSave, onDelete }: TaskOptionsDialogProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [priority, setPriority] = useState<TaskPriority>(TaskPriority.Medium);
     const [dueDate, setDueDate] = useState('');          // "" = no due date
+    const [assigneeId, setAssigneeId] = useState<number | null>(null);
     const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [newItem, setNewItem] = useState('');
@@ -110,6 +112,7 @@ function TaskOptionsDialog({ task, onClose, onSave, onDelete }: TaskOptionsDialo
             setDescription(task.description);
             setPriority(task.priority);
             setDueDate(task.dueDate ?? '');
+            setAssigneeId(task.assigneeId);
             setChecklist([]);
             setAttachments([]);
             setNewItem('');
@@ -139,7 +142,7 @@ function TaskOptionsDialog({ task, onClose, onSave, onDelete }: TaskOptionsDialo
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         if (!task || !name.trim()) return;
-        onSave({ ...task, title: name.trim(), description: description.trim(), priority, dueDate: dueDate || null });
+        onSave({ ...task, title: name.trim(), description: description.trim(), priority, dueDate: dueDate || null, assigneeId });
         onClose();
     }
 
@@ -321,6 +324,19 @@ function TaskOptionsDialog({ task, onClose, onSave, onDelete }: TaskOptionsDialo
                         </ul>
                     </div>
                 )}
+
+                <label className="td-assignee">
+                    Assigned to
+                    <select
+                        value={assigneeId ?? ''}
+                        onChange={(e) => setAssigneeId(e.target.value === '' ? null : Number(e.target.value))}
+                    >
+                        <option value="">Unassigned</option>
+                        {members.map((m) => (
+                            <option key={m.id} value={m.id}>{m.displayName}</option>
+                        ))}
+                    </select>
+                </label>
 
                 <label className="td-description">
                     Description

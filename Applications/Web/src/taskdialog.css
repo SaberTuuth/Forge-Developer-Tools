@@ -180,3 +180,18 @@
 .task-dialog .td-priorities .priority-1 { background: #2563eb; }
 .task-dialog .td-priorities .priority-2 { background: #d97706; }
 .task-dialog .td-priorities .priority-3 { background: #dc2626; }
+
+.td-assignee {
+  display: block;
+  margin-top: 16px;
+}
+
+.td-assignee select {
+  display: block;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid #c7cbd1;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}

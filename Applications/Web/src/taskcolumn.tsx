@@ -2,12 +2,13 @@ import { useState } from 'react'
 import EditableTitle from './editabletitle.tsx'
 import InlineAdd from './inlineadd.tsx'
 import TaskCard from './taskcard.tsx'
-import type { Task } from './types'
+import type { Task, User } from './types'
 
 interface TaskColumnProps {
     title: string
     status: number // the column's key; tasks in this column have this status
     tasks: Task[]
+    members: User[]
     onDropTask: (taskId: number, status: number) => void
     onAddTask: (status: number, title: string) => void
     onRename: (status: number, title: string) => void
@@ -16,7 +17,7 @@ interface TaskColumnProps {
 
 // A board column (list). Cards can be dropped onto it to change their status, and its title
 // can be clicked to rename it.
-function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename, onSelectTask }: TaskColumnProps) {
+function TaskColumn({ title, status, tasks, members, onDropTask, onAddTask, onRename, onSelectTask }: TaskColumnProps) {
     const [dragOver, setDragOver] = useState(false)
 
     function handleDragOver(e: React.DragEvent<HTMLElement>) {
@@ -51,7 +52,7 @@ function TaskColumn({ title, status, tasks, onDropTask, onAddTask, onRename, onS
 
             <div className="task-list">
                 {tasks.map((task) => (
-                    <TaskCard key={task.id} task={task} onSelect={onSelectTask} />
+                    <TaskCard key={task.id} task={task} assignee={members.find((m) => m.id === task.assigneeId)} onSelect={onSelectTask} />
                 ))}
             </div>
 

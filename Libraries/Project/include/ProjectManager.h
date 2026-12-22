@@ -20,7 +20,9 @@ public:
     // member. Throws DatabaseError (cache untouched) if the name is already taken.
     std::shared_ptr<Project> UpdateProject(int projectId, const std::string& name, const std::string& description, int requesterId);
     bool RemoveProject(int projectId, int requesterId);          // owner only
-    bool AddMember(int projectId, int userId, int requesterId);  // any member can add
+    bool AddMember(int projectId, int userId, int requesterId);  // owner only
+    // Owner can remove anyone but themselves; a member can remove only themselves. Their tasks in
+    // the project become unassigned. Returns false if not allowed or userId isn't a member.
     bool RemoveMember(int projectId, int userId, int requesterId);
     std::vector<std::shared_ptr<Project>> ListForUser(int userId);
     std::shared_ptr<Project> GetProject(int projectId);

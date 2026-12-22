@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import InlineAdd from './inlineadd.tsx'
 import TaskColumn from './taskcolumn.tsx'
-import { TaskPriority, type BoardColumn, type Project, type Task } from './types'
+import { TaskPriority, type BoardColumn, type Project, type Task, type User } from './types'
 import './taskpage.css'
 import TaskOptionsDialog from './taskoptionsdialog.tsx'
 import { api, ApiError, NETWORK_ERROR } from './api.ts'
@@ -39,6 +39,7 @@ function TaskPage({ project }: TaskPageProps) {
     const [loading, setLoading] = useState(false)
     const [loadedFor, setLoadedFor] = useState<number | null>(null) // project the columns/tasks above belong to
     const [error, setError] = useState<string | null>(null)
+    const [members, setMembers] = useState<User[]>([]) // people tasks can be assigned to
     const [selectedTask, setSelectedTask] = useState<Task | null>(null) // task open in the options dialog
     const nextTempId = useRef(-1) // temporary ids for cards not yet saved; never clash with real (positive) ids
 
@@ -71,6 +72,19 @@ function TaskPage({ project }: TaskPageProps) {
             cancelled = true
         }
     }, [projectId])
+
+    // Reload the member list when the project changes or someone is added/removed.
+    const memberKey = project?.memberIds.join(',') ?? ''
+    useEffect(() => {
+        if (projectId === null) return
+        let cancelled = false
+        api.getMembers(projectId)
+            .then((list) => { if (!cancelled) setMembers(list) })
+            .catch(() => { if (!cancelled) setMembers([]) }) // cards just won't show assignees
+        return () => {
+            cancelled = true
+        }
+    }, [projectId, memberKey])
 
     if (!project || projectId === null) {
         return <div className="task-board empty">Select or create a project to see its tasks.</div>
@@ -152,6 +166,7 @@ function TaskPage({ project }: TaskPageProps) {
                 status: task.status,
                 priority: task.priority,
                 dueDate: task.dueDate,
+                assigneeId: task.assigneeId,
             })
             setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)))
         } catch (err) {
@@ -194,6 +209,7 @@ function TaskPage({ project }: TaskPageProps) {
                         title={col.title}
                         status={col.key}
                         tasks={tasks.filter((t) => t.projectId === projectId && t.status === col.key)}
+                        members={members}
                         onDropTask={moveTask}
                         onAddTask={addTask}
                         onRename={renameColumn}
@@ -214,6 +230,7 @@ function TaskPage({ project }: TaskPageProps) {
             </div>
             <TaskOptionsDialog
                 task={selectedTask}
+                members={members}
                 onClose={() => setSelectedTask(null)}
                 onSave={saveTask}
                 onDelete={deleteTask}

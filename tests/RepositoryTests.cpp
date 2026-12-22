@@ -64,9 +64,26 @@ static void TestProjects()
 	CHECK(repo.LoadForUser(bob->GetId()).size() == 1);
 	CHECK(manager.ListForUser(bob->GetId()).size() == 1);
 
+	// Only the owner manages members; a member can't add others or remove anyone but themselves
+	auto carol = users.Create("carol", "carol@example.com", "pw");
+	CHECK(!manager.AddMember(project->GetId(), carol->GetId(), bob->GetId()));
+	CHECK(manager.AddMember(project->GetId(), carol->GetId(), alice->GetId()));
+	CHECK(!manager.RemoveMember(project->GetId(), carol->GetId(), bob->GetId()));
+	CHECK(manager.RemoveMember(project->GetId(), carol->GetId(), carol->GetId())); // carol leaves
+	CHECK(!manager.RemoveMember(project->GetId(), carol->GetId(), alice->GetId())); // no longer a member
+	CHECK(!manager.RemoveMember(project->GetId(), alice->GetId(), alice->GetId())); // owner can't be removed
+	CHECK(!manager.RemoveMember(project->GetId(), alice->GetId(), bob->GetId()));
+
+	// Removing a member unassigns their tasks in that project
+	TaskRepository taskRepo(db);
+	auto task = taskRepo.CreateTask(project->GetId(), "Do it", "", alice->GetId());
+	taskRepo.AssignTask(task->GetId(), bob->GetId());
+	CHECK(taskRepo.GetTask(task->GetId())->GetAssigneeId() == bob->GetId());
+
 	CHECK(!manager.RemoveProject(project->GetId(), bob->GetId())); // owner only
 	CHECK(manager.RemoveMember(project->GetId(), bob->GetId(), alice->GetId()));
 	CHECK(repo.LoadForUser(bob->GetId()).empty());
+	CHECK(!taskRepo.GetTask(task->GetId())->GetAssigneeId());
 
 	CHECK(manager.RemoveProject(project->GetId(), alice->GetId()));
 	CHECK(!repo.Load(project->GetId()));

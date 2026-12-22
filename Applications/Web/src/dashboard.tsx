@@ -64,6 +64,17 @@ function Dashboard({ user, onLogout }: DashboardProps) {
         }
     }
 
+    function updateMembers(projectId: number, memberIds: number[]) {
+        setProjects((current) => current.map((p) => (p.id === projectId ? { ...p, memberIds } : p)));
+    }
+
+    // The current user left a project: it's no longer theirs to see.
+    function leftProject(projectId: number) {
+        setProjects((current) => current.filter((p) => p.id !== projectId));
+        if (selectedId === projectId) setSelectedId(null);
+        setOptionsId(null);
+    }
+
     const optionsProject = projects.find((p) => p.id === optionsId) ?? null;
     const selected = projects.find((p) => p.id === selectedId) ?? null;
 
@@ -80,9 +91,12 @@ function Dashboard({ user, onLogout }: DashboardProps) {
             />
             <ProjectOptionsDialog
                 project={optionsProject}
+                user={user}
                 onClose={() => setOptionsId(null)}
                 onSave={saveProject}
                 onDelete={deleteProject}
+                onMembersChange={updateMembers}
+                onLeft={leftProject}
             />
             {error && <p role="alert" style={{ color: "crimson" }}>{error}</p>}
             <TaskPage project={selected} />

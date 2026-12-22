@@ -130,3 +130,87 @@
   color: #16181D;
   font-weight: 600;
 }
+
+/* Members section of the project options dialog */
+.project-members {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e1e3e7;
+}
+
+.project-members h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.pm-count,
+.pm-tag {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.pm-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--forge-orange, #F26B1D);
+  color: #16181D;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pm-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-members button {
+  padding: 4px 10px;
+  border: 1px solid #c7cbd1;
+  border-radius: 6px;
+  background: #f1f2f4;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.project-members button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pm-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.pm-add input {
+  flex: 1;
+  margin-top: 0;
+}
+
+.pm-error {
+  margin: 8px 0 0;
+  color: crimson;
+  font-size: 13px;
+}
