@@ -38,6 +38,14 @@ namespace
         };
     }
 
+    // For responses about the logged-in user only: member lists use ToJson so emails stay private.
+    json ToOwnJson(const User& user)
+    {
+        json result = ToJson(user);
+        result["email"] = user.GetEmail();
+        return result;
+    }
+
     // Shape must match `Project` in Applications/Web/src/types.ts.
     json ToJson(const Project& project)
     {
@@ -121,6 +129,7 @@ namespace
     }
 
     constexpr size_t MaxTaskTitleLength = 200;
+    constexpr size_t MaxDisplayNameLength = 100;
     constexpr size_t MaxColumnTitleLength = 100;
 
     std::string Trim(const std::string& text)
@@ -221,7 +230,7 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
         auto createSession = [&](const User& user) {
             std::string token = GenerateSecureToken();
             sessions[token] = user.GetId();
-            return json{ { "token", token }, { "user", ToJson(user) } };
+            return json{ { "token", token }, { "user", ToOwnJson(user) } };
         };
 
         auto currentUser = [&](const httplib::Request& req) -> std::shared_ptr<User> {
@@ -286,7 +295,31 @@ void RunHttpApi(const std::string& dbPath, uint16_t port)
                 SendError(res, 401, "Not logged in.");
                 return;
             }
-            SendJson(res, 200, ToJson(*user));
+            SendJson(res, 200, ToOwnJson(*user));
+        });
+
+        // Updates the logged-in user's own profile. The user comes from the token, never the request.
+        server.Patch("/api/auth/me", [&](const httplib::Request& req, httplib::Response& res) {
+            auto user = currentUser(req);
+            if (!user)
+            {
+                SendError(res, 401, "Not logged in.");
+                return;
+            }
+            json body;
+            if (!ParseBody(req, res, body)) return;
+
+            const std::string displayName = Trim(GetString(body, "displayName"));
+            if (displayName.empty() || displayName.size() > MaxDisplayNameLength)
+            {
+                SendError(res, 400, "Display name must be 1 to 100 characters.");
+                return;
+            }
+
+            User updated = *user;
+            updated.SetDisplayName(displayName);
+            users.UpdateUser(updated);
+            SendJson(res, 200, ToOwnJson(updated));
         });
 
         server.Post("/api/auth/logout", [&](const httplib::Request& req, httplib::Response& res) {

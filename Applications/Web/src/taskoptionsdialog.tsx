@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api';
 import { TaskPriority, type Attachment, type ChecklistItem, type Task, type User } from './types';
 import './taskdialog.css';
+import { confirmDelete } from './settings';
 
 interface TaskOptionsDialogProps {
     task: Task | null;   // null = closed
@@ -175,6 +176,7 @@ function TaskOptionsDialog({ task, members, onClose, onSave, onDelete }: TaskOpt
 
     async function removeItem(item: ChecklistItem) {
         if (!task) return;
+        if (!confirmDelete(`Delete the checklist item "${item.text}"?`)) return;
         setError(null);
         try {
             await api.deleteChecklistItem(task.projectId, task.id, item.id);
@@ -205,6 +207,7 @@ function TaskOptionsDialog({ task, members, onClose, onSave, onDelete }: TaskOpt
 
     async function removeAttachment(attachment: Attachment) {
         if (!task) return;
+        if (!confirmDelete("Delete this attachment? This cannot be undone.")) return;
         setError(null);
         try {
             await api.deleteAttachment(task.projectId, task.id, attachment.id);

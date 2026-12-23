@@ -18,14 +18,15 @@
   padding: 8px 12px;
   border: 2px solid transparent;
   border-radius: 8px;
-  background: #f1f2f4;
+  background: var(--code-bg);
   font: inherit;
+  color: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .project-card-button:hover {
-  background: #e4e6ea;
+  background: var(--hover);
 }
 
 /* Small square button sitting beside the card, same height as the card. */
@@ -36,14 +37,14 @@
   padding: 0;
   border: 2px solid transparent;
   border-radius: 8px;
-  background: #f1f2f4;
-  color: #44546f;
+  background: var(--code-bg);
+  color: var(--text);
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .project-details-btn:hover {
-  background: #e4e6ea;
+  background: var(--hover);
 }
 
 .project-details-btn svg {
@@ -60,13 +61,13 @@
 .project-card-button p {
   margin: 2px 0 0;
   font-size: 13px;
-  color: #44546f;
+  color: var(--text);
 }
 
 /* The project whose tasks are on the board. */
 .project-card.selected .project-card-button {
-  border-color: rgba(170, 59, 255, 0.5);
-  background: rgba(170, 59, 255, 0.1);
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
 }
 
 /* Project options modal (native <dialog>) */
@@ -75,6 +76,8 @@
   padding: 20px;
   border: none;
   border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-h);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -101,7 +104,7 @@
   width: 100%;
   margin-top: 4px;
   padding: 8px;
-  border: 1px solid #c7cbd1;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   font: inherit;
   font-weight: 400;
@@ -117,9 +120,9 @@
 
 .project-dialog-actions button {
   padding: 8px 16px;
-  border: 1px solid #c7cbd1;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
-  background: #f1f2f4;
+  background: var(--code-bg);
   font: inherit;
   cursor: pointer;
 }
@@ -135,7 +138,7 @@
 .project-members {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #e1e3e7;
+  border-top: 1px solid var(--border);
 }
 
 .project-members h3 {
@@ -145,7 +148,7 @@
 
 .pm-count,
 .pm-tag {
-  color: #6b7280;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -185,9 +188,9 @@
 
 .project-members button {
   padding: 4px 10px;
-  border: 1px solid #c7cbd1;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
-  background: #f1f2f4;
+  background: var(--code-bg);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -211,6 +214,36 @@
 
 .pm-error {
   margin: 8px 0 0;
-  color: crimson;
+  color: var(--error);
   font-size: 13px;
+}
+
+.project-dialog input,
+.project-dialog textarea,
+.project-dialog select {
+  background: var(--bg);
+  color: inherit;
+}
+
+.project-dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+/* A checkbox sits beside its text, not stretched above it like the other fields. */
+.project-dialog label.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-dialog .settings-check input {
+  width: auto;
+  margin: 0;
 }

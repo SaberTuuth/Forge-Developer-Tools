@@ -26,5 +26,5 @@ async function handleLogout() {
 
   if (checking) return <p>Loading…</p>
   if (!user) return <LoginPage onLoggedIn={setUser} />
-return <Dashboard user={user} onLogout={handleLogout} />}
+return <Dashboard user={user} onUserChange={setUser} onLogout={handleLogout} />}
 export default App

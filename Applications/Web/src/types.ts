@@ -22,6 +22,7 @@ export type TaskPriority = (typeof TaskPriority)[keyof typeof TaskPriority]
 
 export interface User {
   id: number
+  email?: string // only sent for the logged-in user, not in member lists
   username: string
   displayName: string
 }

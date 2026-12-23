@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import InlineAdd from './inlineadd.tsx'
 import TaskColumn from './taskcolumn.tsx'
-import { TaskPriority, type BoardColumn, type Project, type Task, type User } from './types'
+import { type BoardColumn, type Project, type Task, type User } from './types'
 import './taskpage.css'
 import TaskOptionsDialog from './taskoptionsdialog.tsx'
 import { api, ApiError, NETWORK_ERROR } from './api.ts'
+import { confirmDelete, loadSettings } from './settings.ts'
 
 // Turns any thrown value into a message the user can act on.
 function describeError(err: unknown, fallback: string): string {
@@ -108,6 +109,7 @@ function TaskPage({ project }: TaskPageProps) {
         if (projectId === null) return
         // Show the card straight away, then swap it for the saved one (or remove it on failure).
         const tempId = nextTempId.current--
+        const priority = loadSettings().defaultPriority
         const pending: Task = {
             id: tempId,
             projectId,
@@ -116,13 +118,13 @@ function TaskPage({ project }: TaskPageProps) {
             creatorId: 0,
             assigneeId: null,
             status,
-            priority: TaskPriority.Medium,
+            priority,
             dueDate: null,
         }
         setTasks((current) => [...current, pending])
         setError(null)
         try {
-            const saved = await api.createTask(projectId, title, '', status)
+            const saved = await api.createTask(projectId, title, '', status, priority)
             setTasks((current) => current.map((t) => (t.id === tempId ? saved : t)))
         } catch (err) {
             setTasks((current) => current.filter((t) => t.id !== tempId))
@@ -165,7 +167,7 @@ function TaskPage({ project }: TaskPageProps) {
         const message = count > 0
             ? `Delete "${title}" and its ${count} task${count === 1 ? '' : 's'}? This cannot be undone.`
             : `Delete the column "${title}"?`
-        if (!window.confirm(message)) return
+        if (!confirmDelete(message)) return
         setError(null)
         try {
             await api.deleteColumn(projectId, key)
@@ -195,6 +197,8 @@ function TaskPage({ project }: TaskPageProps) {
 
     async function deleteTask(taskId: number) {
         if (projectId === null) return
+        const title = tasks.find((t) => t.id === taskId)?.title ?? 'this task'
+        if (!confirmDelete(`Delete the task "${title}"? This cannot be undone.`)) return
         setError(null)
         try {
             await api.deleteTask(projectId, taskId)

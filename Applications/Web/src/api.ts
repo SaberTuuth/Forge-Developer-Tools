@@ -100,6 +100,7 @@ export const api = {
     }
   },
 
+  // Projects
   getProjects: () => request<Project[]>('/projects'),
   createProject: (name: string, description: string) =>
     request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name, description }) }),
@@ -113,6 +114,7 @@ export const api = {
   removeMember: (projectId: number, userId: number) =>
     request<void>(`/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
 
+  // Columns
   getColumns: (projectId: number) => request<BoardColumn[]>(`/projects/${projectId}/columns`),
   createColumn: (projectId: number, title: string) =>
     request<BoardColumn>(`/projects/${projectId}/columns`, { method: 'POST', body: JSON.stringify({ title }) }),
@@ -122,6 +124,7 @@ export const api = {
   deleteColumn: (projectId: number, key: number) =>
     request<void>(`/projects/${projectId}/columns/${key}`, { method: 'DELETE' }),
 
+  // Tasks
   getProjectTasks:(projectId: number) => request<Task[]>(`/projects/${projectId}/tasks`),
   createTask: (
     projectId: number,
@@ -134,6 +137,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ title, description, status, priority }),
     }),
+
 
   getChecklist: (projectId: number, taskId: number) =>
     request<ChecklistItem[]>(`/projects/${projectId}/tasks/${taskId}/checklist`),
@@ -174,4 +178,8 @@ export const api = {
   deleteTask: (projectId: number, taskId: number) => request<void>(`/projects/${projectId}/tasks/${taskId}`, { method: 'DELETE' }),
   updateTask: (projectId: number, taskId: number, updates: Partial<Omit<Task, 'id' | 'projectId'>>) =>
     request<Task>(`/projects/${projectId}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(updates) }),
+
+  // Users
+  updateDisplayName: (displayName: string) =>
+    request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify({ displayName }) }),
 }

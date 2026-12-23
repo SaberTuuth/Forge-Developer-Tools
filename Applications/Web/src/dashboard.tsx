@@ -5,15 +5,17 @@ import TaskPage from "./taskpage";
 import type { User, Project } from "./types";
 import Forgeheader from "./forgeheader";
 import ProjectOptionsDialog from "./projectoptionsdialog";
+import { confirmDelete, loadLastProject, loadSettings, saveLastProject } from "./settings";
 
 interface DashboardProps {
     user: User
+    onUserChange: (user: User) => void
     onLogout: () => void
 }
 
 // Owns which project is selected, so the sidebar (which changes it) and the
 // task board (which shows its tasks) stay in sync. Projects come from GET /api/projects.
-function Dashboard({ user, onLogout }: DashboardProps) {
+function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -25,10 +27,16 @@ function Dashboard({ user, onLogout }: DashboardProps) {
         api.getProjects()
             .then((loaded) => {
                 setProjects(loaded);
-                setSelectedId(loaded[0]?.id ?? null);
+                const last = loadSettings().openOnLaunch === "last" ? loadLastProject(user.id) : null;
+                setSelectedId((loaded.find((p) => p.id === last) ?? loaded[0])?.id ?? null);
             })
             .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load projects."));
-    }, []);
+    }, [user.id]);
+
+    // Remembered for the "Open on launch" setting.
+    useEffect(() => {
+        if (selectedId !== null) saveLastProject(user.id, selectedId);
+    }, [user.id, selectedId]);
 
     async function createProject(name: string) {
         setError(null);
@@ -54,6 +62,8 @@ function Dashboard({ user, onLogout }: DashboardProps) {
     async function deleteProject() {
         setError(null);
         if (!optionsId) return;
+        const name = projects.find((p) => p.id === optionsId)?.name ?? "this project";
+        if (!confirmDelete(`Delete the project "${name}"? This cannot be undone.`)) return;
         try {
             await api.deleteProject(optionsId);
             setProjects((current) => current.filter((p) => p.id !== optionsId));
@@ -80,7 +90,7 @@ function Dashboard({ user, onLogout }: DashboardProps) {
 
     return (
         <div className="dashboard">            
-        <Forgeheader user={user} onLogout={onLogout}></Forgeheader>
+        <Forgeheader user={user} onUserChange={onUserChange} onLogout={onLogout}></Forgeheader>
         <div className="app-layout">
             <Sidebar
                 projects={projects}
@@ -98,7 +108,7 @@ function Dashboard({ user, onLogout }: DashboardProps) {
                 onMembersChange={updateMembers}
                 onLeft={leftProject}
             />
-            {error && <p role="alert" style={{ color: "crimson" }}>{error}</p>}
+            {error && <p role="alert" style={{ color: "var(--error)" }}>{error}</p>}
             <TaskPage project={selected} />
         </div>
         </div>

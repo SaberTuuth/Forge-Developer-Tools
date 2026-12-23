@@ -1,0 +1,31 @@
+/* Colors that change with the theme: light-dark(light value, dark value).
+   The brand colors (--forge-*, in forgeheader.css) are the same in both. */
+:root {
+    color-scheme: light dark;   /* follow the operating system */
+
+    --bg: light-dark(#ffffff, #16181d);
+    --surface: light-dark(#ffffff, #282c35);
+    --panel: light-dark(#f7f8f9, #20232a);
+    --code-bg: light-dark(#f1f2f4, #20232a);       /* columns and buttons */
+    --hover: light-dark(#e4e6ea, #343945);
+    --thumb: light-dark(#e5e7eb, #343945);
+    --border: light-dark(#dcdde1, #3a3e48);
+    --field-border: light-dark(#c7cbd1, #4a505d);
+    --text-h: light-dark(#172b4d, #e8eaf0);
+    --text: light-dark(#44546f, #b3bac8);
+    --muted: light-dark(#6b7280, #9ca3af);
+    --ring: light-dark(#16181d, #f4f1ec);
+    --accent-border: rgba(170, 59, 255, 0.5);
+    --accent-bg: light-dark(rgba(170, 59, 255, 0.1), rgba(170, 59, 255, 0.22));
+    --error: light-dark(#dc143c, #ff8a80);
+    --error-bg: light-dark(#fef2f2, #3a1d20);
+    --error-border: light-dark(#fca5a5, #7f3b3f);
+    --error-text: light-dark(#991b1b, #fca5a5);
+
+    background: var(--bg);
+    color: var(--text-h);
+}
+
+/* Set by applyTheme() in settings.ts when the user picks one explicitly. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

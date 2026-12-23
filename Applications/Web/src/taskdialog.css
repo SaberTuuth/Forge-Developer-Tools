@@ -21,9 +21,9 @@
 .td-panel button,
 .td-attachment button {
   padding: 6px 12px;
-  border: 1px solid #c7cbd1;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
-  background: #f1f2f4;
+  background: var(--code-bg);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -44,7 +44,7 @@
   margin-top: 14px;
   padding: 12px;
   border-radius: 8px;
-  background: #f7f8f9;
+  background: var(--panel);
 }
 
 .td-panel h3 {
@@ -53,14 +53,14 @@
 }
 
 .td-muted {
-  color: #6b7280;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
 
 .td-error {
   margin: 10px 0 0;
-  color: crimson;
+  color: var(--error);
   font-size: 13px;
 }
 
@@ -79,7 +79,7 @@
 
 .task-dialog .td-priorities .td-priority.selected {
   opacity: 1;
-  border-color: #16181D;
+  border-color: var(--ring);
 }
 
 .td-date-row {
@@ -117,7 +117,7 @@
 }
 
 .td-done span {
-  color: #6b7280;
+  color: var(--muted);
   text-decoration: line-through;
 }
 
@@ -148,7 +148,7 @@
 .td-thumb-file {
   display: grid;
   place-items: center;
-  background: #e5e7eb;
+  background: var(--thumb);
   font-size: 20px;
 }
 
@@ -188,9 +188,10 @@
 
 .td-assignee select {
   display: block;
+  width: auto;
   margin-top: 4px;
   padding: 8px;
-  border: 1px solid #c7cbd1;
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   font: inherit;
   font-weight: 400;
