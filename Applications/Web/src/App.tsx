@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
-import Dashboard from './dashboard'
-import LoginPage from './login'
-import type { User } from './types'
+import { api } from './shared/api'
+import Dashboard from './layout/dashboard'
+import LoginPage from './auth/login'
+import type { User } from './shared/types'
 
 
 

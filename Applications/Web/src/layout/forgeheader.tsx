@@ -1,8 +1,8 @@
 import "./forgeheader.css";
 import { useState } from "react";
-import type{ User } from "./types";
-import AccountDialog from "./accountdialog";
-import SettingsDialog from "./settingsdialog";
+import type{ User } from "../shared/types";
+import AccountDialog from "../account/accountdialog";
+import SettingsDialog from "../account/settingsdialog";
 
 interface ForgeHeaderProps {
     user: User;

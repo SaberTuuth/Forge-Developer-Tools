@@ -1,7 +1,7 @@
-import InlineAdd from './inlineadd.tsx'
+import InlineAdd from '../shared/inlineadd.tsx'
 import ProjectCard from './projectcard.tsx'
 import './sidebar.css'
-import type { Project } from './types'
+import type { Project } from '../shared/types'
 
 interface SidebarProps {
     projects: Project[]

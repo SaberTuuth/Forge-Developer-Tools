@@ -1,4 +1,4 @@
-import type { Task, User } from './types'
+import type { Task, User } from '../shared/types'
 
 const PRIORITY_LABELS = ['Low', 'Medium', 'High', 'Critical']
 

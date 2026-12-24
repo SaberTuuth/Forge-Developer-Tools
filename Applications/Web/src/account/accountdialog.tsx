@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "./api";
-import type { User } from "./types";
+import { api, ApiError } from "../shared/api";
+import type { User } from "../shared/types";
 
 interface AccountDialogProps {
     user: User;                        // the logged-in user

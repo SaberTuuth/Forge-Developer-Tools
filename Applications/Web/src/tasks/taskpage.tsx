@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import InlineAdd from './inlineadd.tsx'
+import InlineAdd from '../shared/inlineadd.tsx'
 import TaskColumn from './taskcolumn.tsx'
-import { type BoardColumn, type Project, type Task, type User } from './types'
+import { type BoardColumn, type Project, type Task, type User } from '../shared/types'
 import './taskpage.css'
 import TaskOptionsDialog from './taskoptionsdialog.tsx'
-import { api, ApiError, NETWORK_ERROR } from './api.ts'
-import { confirmDelete, loadSettings } from './settings.ts'
+import { api, ApiError, NETWORK_ERROR } from '../shared/api.ts'
+import { confirmDelete, loadSettings } from '../shared/settings.ts'
 
 // Turns any thrown value into a message the user can act on.
 function describeError(err: unknown, fallback: string): string {

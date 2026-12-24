@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "./api";
-import Sidebar from "./sidebar";
-import TaskPage from "./taskpage";
-import type { User, Project } from "./types";
+import { api, ApiError } from "../shared/api";
+import Sidebar from "../projects/sidebar";
+import TaskPage from "../tasks/taskpage";
+import type { User, Project } from "../shared/types";
 import Forgeheader from "./forgeheader";
-import ProjectOptionsDialog from "./projectoptionsdialog";
-import { confirmDelete, loadLastProject, loadSettings, saveLastProject } from "./settings";
+import ProjectOptionsDialog from "../projects/projectoptionsdialog";
+import { confirmDelete, loadLastProject, loadSettings, saveLastProject } from "../shared/settings";
 
 interface DashboardProps {
     user: User

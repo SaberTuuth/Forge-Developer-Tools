@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError } from './api';
-import { TaskPriority, type Attachment, type ChecklistItem, type Task, type User } from './types';
+import { api, ApiError } from '../shared/api';
+import { TaskPriority, type Attachment, type ChecklistItem, type Task, type User } from '../shared/types';
 import './taskdialog.css';
-import { confirmDelete } from './settings';
+import { confirmDelete } from '../shared/settings';
 
 interface TaskOptionsDialogProps {
     task: Task | null;   // null = closed

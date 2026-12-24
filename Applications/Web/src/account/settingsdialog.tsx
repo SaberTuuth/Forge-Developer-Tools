@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { loadSettings, saveSettings, type Settings } from "./settings";
-import { TaskPriority } from "./types";
+import { loadSettings, saveSettings, type Settings } from "../shared/settings";
+import { TaskPriority } from "../shared/types";
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
     const dialogRef = useRef<HTMLDialogElement>(null);

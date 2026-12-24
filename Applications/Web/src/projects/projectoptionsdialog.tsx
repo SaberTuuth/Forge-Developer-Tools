@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ProjectMembers from "./projectmembers";
-import type { Project, User } from "./types";
+import type { Project, User } from "../shared/types";
 
 interface ProjectOptionsDialogProps {
     project: Project | null;   // null = closed

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import EditableTitle from './editabletitle.tsx'
-import InlineAdd from './inlineadd.tsx'
+import EditableTitle from '../shared/editabletitle.tsx'
+import InlineAdd from '../shared/inlineadd.tsx'
 import TaskCard from './taskcard.tsx'
-import type { Task, User } from './types'
+import type { Task, User } from '../shared/types'
 
 interface TaskColumnProps {
     title: string
